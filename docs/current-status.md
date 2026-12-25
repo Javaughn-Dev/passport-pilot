@@ -1,0 +1,37 @@
+# Phase 1 status — 2026-12-25
+
+## Current checkpoint: live fuel verified on the Passport
+- The saved Panlong address matched a paired, bonded and trusted `OBDII` with both BLE and Serial Port services. A second `OBDII` had only the Serial Port service. A fresh service lookup returned `JL_SPP`, RFCOMM **channel 1**.
+- A direct socket from `pilot` connected without `/dev/rfcomm0`. The adapter identified itself as `ELM327 v1.5`. One of the two responding controllers advertised standard fuel PID `012F`. The car returned **28.6%**, consistent with the owner's dashboard observation of just above one quarter. Both RPM responses decoded to **0 RPM**. Adapter voltage was **11.7 V** with ignition on and engine off.
+- The one-shot Bluetooth bridge matched the recorded replies in an offline replay inside `pilot`. The private logs and verified address are under ignored `local/`.
+- **Idle RPM fix:** the owner reported `unknown` with the engine running. A short read-only idle check returned two valid RPM replies each time; three of four pairs differed by 1–4 RPM. The bridge now displays distinct readings side by side. All four samples passed an offline CLI replay in `pilot`, along with zero and missing-data cases. Seven unit tests and compilation passed. The owner confirmed the updated script is working.
+- **Repeat:** from a Bazzite terminal in this folder, `bash read-fuel.sh` enters `pilot` and takes one live reading. See [setup and shutdown](../README.md#read-the-passport-once-with-the-paired-panlong).
+- **Next:** verify the Home Assistant listener using `passport/sim/fuel`. No actual vehicle data has been published to MQTT or confirmed in Home Assistant.
+
+## 2026-12-22: simulated MQTT delivery verified locally
+- Inspected `~/Projects/passport`: it contains the original `ble_scan.py`, `ble_connect.py` and `.venv`. The bridge runs from this separate project folder.
+- Both offline validation tests and `python -m compileall -q bridge tests` passed. `python bridge/fuel_bridge.py --once` printed `SIMULATED passport/sim/fuel: 62.0`.
+- A separate subscriber received the one-shot message and two repeating messages **30.001 seconds apart** through a temporary, loopback-only Mosquitto 2.0.21 broker. All three were `62.0` on `passport/sim/fuel`, QoS 1, non-retained. No publication to `passport/fuel` was observed. The broker was stopped after the test.
+- The desktop sandbox's Python 3.14 loaded Paho MQTT 2.2.0 from the existing `pilot` virtual environment. The raw log is in the ignored `local/` folder. See [Phase 1 readings and test instructions](01-obd-data.md).
+
+## Earlier hardware and environment checks
+- Bazzite Bluetooth service and controller were operational.
+- Inside Fedora 45 Distrobox (pilot), Python venv and bleak, obd, paho-mqtt were installed.
+- The default D-Bus socket was missing inside the container. Pointing DBUS_SYSTEM_BUS_ADDRESS to unix:path=/run/host/run/dbus/system_bus_socket made BLE discovery work.
+- bluez-deprecated tools (rfcomm, sdptool, hcitool, hciconfig) were installed inside pilot; host RFCOMM kernel module was loaded.
+- Panlong Bluetooth 4.0 SE: phone Bluetooth connection worked but ECU connection failed. BLE connected intermittently, AE01 writable/AE02 notify and FFF2 writable/FFF1 notify verified; ATI/ATZ produced no observed responses. Classic scan/SDP/RFCOMM attempts failed (Host is down). No confirmed ELM327 exchange at that point.
+- Zurich identifier as reported by owner: 2AMWORF-BT825. Classic discovery, pairing, bonding, trusting, SPP service UUID 1101 and RFCOMM channel 1 confirmed. Creating /dev/rfcomm0 inside pilot returned Permission denied. This does not prove serial command incompatibility. A direct Python RFCOMM socket test was proposed but no result was reported.
+- At handoff neither adapter had returned verified ECU data. The December 25 Classic serial session resolved this for the Panlong. The earlier BLE path remains unverified.
+- No confirmed host package layering or reboot. The starter export did not include an Android project or Git history.
+
+## Hardware decision before the successful Panlong test
+Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommendation was green OBDLink LX Bluetooth, model 427201, Amazon ASIN B00H9S71LW (https://www.amazon.com/dp/B00H9S71LW). Its documented Classic SPP/ELM-compatible interface is promising; exact Bazzite/Distrobox/Honda/Python-OBD combination and PID support are untested. No purchase confirmed. No reliable non-clone under $20 was established. Wired OBDLink SX USB or vLinker FS USB are alternatives if Bluetooth is not required. Generic cheap FORScan USB adapters were considered but not proven non-clones.
+
+## Next steps
+1. Check whether Home Assistant and its MQTT broker are running. Start listening to `passport/sim/fuel` in Home Assistant before publishing the one-shot simulation.
+2. Verify the simulated sensor displays 62% with the repeating bridge and becomes unavailable after 90 seconds without updates.
+3. At the next owner-present, parked outdoor test, check the shortcut against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
+4. Confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
+
+## Roadmap notes
+Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.

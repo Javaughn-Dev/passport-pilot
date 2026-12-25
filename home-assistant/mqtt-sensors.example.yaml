@@ -1,0 +1,16 @@
+# Merge into your existing MQTT configuration, don't replace configuration.yaml.
+# Non-retained readings expire if the bridge stops publishing.
+mqtt:
+  sensor:
+    - name: "Passport Fuel Level"
+      unique_id: passport_pilot_fuel
+      state_topic: passport/fuel
+      unit_of_measurement: "%"
+      expire_after: 90
+      value_template: "{{ value | float if is_number(value) else 'unknown' }}"
+    - name: "Passport Simulated Fuel"
+      unique_id: passport_pilot_sim_fuel
+      state_topic: passport/sim/fuel
+      unit_of_measurement: "%"
+      expire_after: 90
+      value_template: "{{ value | float if is_number(value) else 'unknown' }}"
