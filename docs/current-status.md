@@ -1,6 +1,11 @@
 # Project status
 
-## Current checkpoint: new app design with the 3D Passport (2026-12-26)
+## Phase 2 checkpoint reached: live car data in the owner's app (2026-12-26)
+- The owner tested the redesigned app in the car and confirmed that both live fuel and engine data came through on their phone. This meets the roadmap's Phase 2 checkpoint.
+- The report did not say whether both **Off** and **Running** were seen, or give the fuel value.
+- Door lock status, also listed in task 2.4, is not available from the current diagnostic readings. It moves to the listen-only work in Phase 4.
+
+## New app design with the 3D Passport (2026-12-26)
 - The app's main page now follows the Home Assistant card: showroom background, rotating Passport, source label, segmented fuel gauge and engine line. Pulling down refreshes, replacing the button. This covers roadmap tasks 2.5 and 2.6 and brings a first 3D view forward from Phase 3.
 - The app packs the same `passport-card.js` as the Home Assistant card. It runs in a WebView limited to one built-in page, with network and file access blocked. The model remains illustrative and does not show door, lock or light status.
 - Checked on an Android 17 emulator with a pretend Home Assistant: dragging (including diagonally), rotate and reset buttons, pull to refresh, live, simulated, low, unavailable, returning to the app and 150% text. No crashes. All 9 app tests passed.
@@ -12,7 +17,7 @@
 - The app shows an engine card: **Running**, **Off** or **Unavailable**. With the ignition off the car does not answer, so expect **Unavailable** then. **Off** means the ignition is on and the engine is not turning.
 - All 24 bridge tests and 9 app tests passed. Running, off, expired, unknown, missing sensor and lost connection were checked on an Android 17 emulator with a pretend Home Assistant.
 - The owner confirmed the simulation test passed on their phone with the real Home Assistant.
-- **Not yet verified:** engine status with the vehicle.
+- Live engine data was later confirmed with the vehicle, as recorded above.
 
 ## The Android app reads from Home Assistant (2026-12-26)
 - Task 2.1: the Android Studio **Empty Activity** (Compose) project in [`android/`](../android) built and ran on the owner's Galaxy S24 Ultra (Android 17). The owner saw the Hello screen, and `adb` confirmed `com.passportpilot.app` is installed.
@@ -20,7 +25,7 @@
 - The access token is entered on the phone and stored encrypted with an Android Keystore key. Android 17 requires the **Nearby devices** permission to reach a home address, so the app asks for it.
 - Verified on an Android 17 emulator against a pretend Home Assistant with a fake token: address checks, permission denied then allowed, wrong token, 28.6%, simulated 62%, unavailable, low fuel, 0%, reopening and a lost connection. The token was not found unencrypted in the app's storage. All 8 unit tests passed.
 - The owner ran the app on their phone with the real Home Assistant. The **Simulated** reading came through, and it changed to **Unavailable** after the simulator was stopped with Ctrl+C.
-- **Still to confirm:** the app showing a live reading from the vehicle under **My Passport**.
+- Live vehicle readings in the app were later confirmed, as recorded above.
 - Use the Android Studio 2026.2.3 copy in the home folder (`~/android-studio/bin/studio`). The older 2026.2.2 Toolbox copy has no SDK configured and shows an **SDK Problem** message.
 
 ## Phase 1 complete: live fuel every 30 seconds, seen on the owner's phone (2026-12-26)
@@ -92,8 +97,9 @@
 Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommendation was green OBDLink LX Bluetooth, model 427201, Amazon ASIN B00H9S71LW (https://www.amazon.com/dp/B00H9S71LW). Its documented Classic SPP/ELM-compatible interface is promising; exact Bazzite/Distrobox/Honda/Python-OBD combination and PID support are untested. No purchase confirmed. No reliable non-clone under $20 was established. Wired OBDLink SX USB or vLinker FS USB are alternatives if Bluetooth is not required. Generic cheap FORScan USB adapters were considered but not proven non-clones.
 
 ## Next steps
-1. Compare the live card with the dash after driving or refuelling, to check a changing level.
-2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Test the live engine status with the vehicle in the same visit (part of task 2.4). Then task 2.7: the architecture document. Never put the token in the project or in chat.
+1. Phase 3 of the [original roadmap](original-roadmap.md): agree with the owner which parts of the 3D car to build next. A rotating model is already in the app.
+2. Compare the app with the dash after driving or refuelling, to check a changing fuel level.
+3. Decide on permanent hardware to replace the laptop, so readings arrive without running a script.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.

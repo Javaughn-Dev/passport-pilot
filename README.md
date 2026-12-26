@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) shows the fuel level from Home Assistant with a rotating 3D Passport, and runs on the owner's phone. Engine status works in simulation; the vehicle test is next.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) shows the fuel level from Home Assistant with a rotating 3D Passport, and runs on the owner's phone. It has shown live fuel and engine data from the Passport.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -169,6 +169,7 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - AGENTS.md — project rules and instructions for OpenCode
 - docs/original-roadmap.md — original user plan, unchanged
 - docs/current-status.md — detailed testing history and resume point
+- docs/03-app-architecture.md — how the app, Home Assistant and the car fit together
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot
 - live-fuel.sh — send dash-confirmed live readings to Home Assistant; `--check` tests the broker only
