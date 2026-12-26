@@ -1,4 +1,9 @@
-# Phase 1 status — 2026-12-25
+# Project status
+
+## Current checkpoint: Phase 2 started, first app running on the phone (2026-12-26)
+- Task 2.1: the Android Studio **Empty Activity** (Compose) project in [`android/`](../android) built and ran on the owner's Galaxy S24 Ultra (Android 17). The owner saw the Hello screen, and `adb` confirmed `com.passportpilot.app` is installed.
+- The app is still the unmodified template. It does not contact Home Assistant or the vehicle.
+- Use the Android Studio 2026.2.3 copy in the home folder (`~/android-studio/bin/studio`). The older 2026.2.2 Toolbox copy has no SDK configured and shows an **SDK Problem** message.
 
 ## Phase 1 complete: live fuel every 30 seconds, seen on the owner's phone (2026-12-26)
 - With the connect-per-reading bridge running against the vehicle, an independent subscriber received **five consecutive live readings of 28.6%** on `passport/fuel`, at gaps of 29.84, 29.83, 30.30 and 29.89 seconds. All were QoS 1 and non-retained. The owner had already confirmed the reading against the dash and seen it on the live Home Assistant card.
@@ -70,7 +75,7 @@ Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommend
 
 ## Next steps
 1. Compare the live card with the dash after driving or refuelling, to check a changing level.
-2. Start Phase 2 of the [original roadmap](original-roadmap.md): install Android Studio and run a Hello World app on the owner's phone (task 2.1).
+2. Phase 2 of the [original roadmap](original-roadmap.md), tasks 2.2 and 2.3: create a Home Assistant access token, then show the live fuel level in the app. Never put the token in the project or in chat.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.
