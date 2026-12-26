@@ -1,0 +1,11 @@
+{
+  "name": "Passport Engine",
+  "unique_id": "passport_pilot_engine",
+  "default_entity_id": "binary_sensor.passport_engine",
+  "state_topic": "passport/engine",
+  "device_class": "running",
+  "icon": "mdi:engine",
+  "qos": 1,
+  "expire_after": 90,
+  "value_template": "{{ value if value in ['ON', 'OFF'] else 'None' }}"
+}

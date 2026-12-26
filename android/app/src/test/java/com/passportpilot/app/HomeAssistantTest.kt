@@ -10,11 +10,14 @@
 package com.passportpilot.app
 
 import com.passportpilot.app.data.Connection
+import com.passportpilot.app.data.DataSource
+import com.passportpilot.app.data.EngineReading
 import com.passportpilot.app.data.FuelReading
-import com.passportpilot.app.data.FuelSource
 import com.passportpilot.app.data.cleanAddress
+import com.passportpilot.app.data.fetchEngine
 import com.passportpilot.app.data.fetchFuel
 import com.passportpilot.app.data.isHomeNetworkHost
+import com.passportpilot.app.data.parseEngineReading
 import com.passportpilot.app.data.parseFuelReading
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -79,11 +82,25 @@ class HomeAssistantTest {
         }
     }
 
+    @Test
+    fun engineIsOnlyOffWhenHomeAssistantSaysOff() {
+        assertEquals(EngineReading.Running, parseEngineReading(reply("on")))
+        assertEquals(EngineReading.Off, parseEngineReading(reply("off")))
+        for (state in listOf("unavailable", "unknown", "", "0", "OFF?")) {
+            assertEquals(state, EngineReading.NoCurrentReading, parseEngineReading(reply(state)))
+        }
+    }
+
     /**
      * Starts a tiny pretend web server, sends it one request, and returns two things:
      * the request it received, and what the app made of its answer.
+     * "ask" is the question to send, such as fetchFuel or fetchEngine.
      */
-    private fun askPretendServer(status: String, body: String, source: FuelSource): Pair<String, FuelReading> =
+    private fun <T> askPretendServer(
+        status: String,
+        body: String,
+        ask: suspend (Connection) -> T,
+    ): Pair<String, T> =
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             var received = ""
             val worker = thread {
@@ -96,29 +113,38 @@ class HomeAssistantTest {
                 }
             }
             val connection = Connection("http://127.0.0.1:${server.localPort}", "pretend-token")
-            val reading = runBlocking { fetchFuel(connection, source) }
+            val reading = runBlocking { ask(connection) }
             worker.join(5_000)
             received to reading
         }
 
     @Test
     fun eachSourceReadsItsOwnSensor() {
-        val (live, reading) = askPretendServer("200 OK", reply("28.6"), FuelSource.LIVE)
+        val (live, reading) = askPretendServer("200 OK", reply("28.6")) { fetchFuel(it, DataSource.LIVE) }
         assertTrue(live, live.startsWith("GET /api/states/sensor.passport_fuel HTTP"))
         assertTrue("Authorization: Bearer pretend-token" in live)
         assertEquals(FuelReading.Available(28.6), reading)
 
-        val (simulated, _) = askPretendServer("200 OK", reply("62"), FuelSource.SIMULATED)
+        val (simulated, _) = askPretendServer("200 OK", reply("62")) { fetchFuel(it, DataSource.SIMULATED) }
         assertTrue(simulated.startsWith("GET /api/states/sensor.passport_simulated_fuel HTTP"))
+
+        val (liveEngine, engine) = askPretendServer("200 OK", reply("on")) { fetchEngine(it, DataSource.LIVE) }
+        assertTrue(liveEngine.startsWith("GET /api/states/binary_sensor.passport_engine HTTP"))
+        assertEquals(EngineReading.Running, engine)
+
+        val (simEngine, _) = askPretendServer("200 OK", reply("on")) { fetchEngine(it, DataSource.SIMULATED) }
+        assertTrue(simEngine.startsWith("GET /api/states/binary_sensor.passport_simulated_engine HTTP"))
     }
 
     @Test
     fun errorsAreExplainedInsteadOfShowingANumber() {
         for (status in listOf("401 Unauthorized", "403 Forbidden", "404 Not Found", "500 Error", "302 Found\r\nLocation: http://127.0.0.1:1/")) {
-            val (_, reading) = askPretendServer(status, reply("50"), FuelSource.LIVE)
-            assertTrue(status, reading is FuelReading.Problem)
+            val (_, fuel) = askPretendServer(status, reply("50")) { fetchFuel(it, DataSource.LIVE) }
+            assertTrue(status, fuel is FuelReading.Problem)
+            val (_, engine) = askPretendServer(status, reply("off")) { fetchEngine(it, DataSource.LIVE) }
+            assertTrue(status, engine is EngineReading.Problem)
         }
-        val (_, notHomeAssistant) = askPretendServer("200 OK", "<html>", FuelSource.LIVE)
+        val (_, notHomeAssistant) = askPretendServer("200 OK", "<html>") { fetchFuel(it, DataSource.LIVE) }
         assertTrue(notHomeAssistant is FuelReading.Problem)
     }
 

@@ -1,5 +1,5 @@
 /*
- * FuelScreen.kt: the main page, showing the fuel level.
+ * FuelScreen.kt: the main page, showing the fuel level and engine status.
  *
  * This is the best file to start with if you want to change how the app looks.
  * Look for "SAFE TO CHANGE" notes.
@@ -42,9 +42,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.passportpilot.app.PERMISSION_HELP
 import com.passportpilot.app.data.Connection
+import com.passportpilot.app.data.DataSource
+import com.passportpilot.app.data.EngineReading
 import com.passportpilot.app.data.FuelReading
-import com.passportpilot.app.data.FuelSource
-import com.passportpilot.app.data.fetchFuel
+import com.passportpilot.app.data.PassportStatus
+import com.passportpilot.app.data.fetchStatus
 import com.passportpilot.app.needsLocalNetworkPermission
 import com.passportpilot.app.ui.theme.PassportPilotTheme
 import com.passportpilot.app.ui.theme.SimulatedPurple
@@ -70,11 +72,11 @@ fun FuelScreen(
     val lifecycleOwner = LocalLifecycleOwner.current // Knows whether the app is on screen.
 
     // Always starts on the real car, never on the simulated number.
-    var source by rememberSaveable { mutableStateOf(FuelSource.LIVE) }
+    var source by rememberSaveable { mutableStateOf(DataSource.LIVE) }
 
-    // null means "still checking". remember(source) clears the number whenever you switch source,
-    // so a simulated number can't linger under the real car's name.
-    var reading by remember(source) { mutableStateOf<FuelReading?>(null) }
+    // null means "still checking". remember(source) clears the readings whenever you switch source,
+    // so a simulated reading can't linger under the real car's name.
+    var status by remember(source) { mutableStateOf<PassportStatus?>(null) }
 
     // Tapping "Refresh now" adds 1, which restarts the LaunchedEffect below.
     var refreshCount by remember { mutableIntStateOf(0) }
@@ -83,13 +85,13 @@ fun FuelScreen(
     LaunchedEffect(connection, source, refreshCount) {
         // Only check while the app is visible, to save battery.
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            // Coming back to the app? Clear the old number until there's a new one.
-            reading = null
+            // Coming back to the app? Clear the old readings until there are new ones.
+            status = null
             while (true) { // Repeats until you leave the page or the app.
-                reading = if (needsLocalNetworkPermission(context, connection.address)) {
-                    FuelReading.Problem(PERMISSION_HELP)
+                status = if (needsLocalNetworkPermission(context, connection.address)) {
+                    PassportStatus(FuelReading.Problem(PERMISSION_HELP), EngineReading.Problem(PERMISSION_HELP))
                 } else {
-                    fetchFuel(connection, source)
+                    fetchStatus(connection, source)
                 }
                 delay(CHECK_EVERY_MILLISECONDS)
             }
@@ -98,7 +100,7 @@ fun FuelScreen(
 
     FuelPage(
         source = source,
-        reading = reading,
+        status = status,
         onSourceChange = { source = it },
         onRefresh = { refreshCount++ },
         onEditConnection = onEditConnection,
@@ -109,9 +111,9 @@ fun FuelScreen(
 /** The visible part of the page. It only draws what it is given. */
 @Composable
 private fun FuelPage(
-    source: FuelSource,
-    reading: FuelReading?,
-    onSourceChange: (FuelSource) -> Unit,
+    source: DataSource,
+    status: PassportStatus?,
+    onSourceChange: (DataSource) -> Unit,
     onRefresh: () -> Unit,
     onEditConnection: () -> Unit,
     modifier: Modifier = Modifier,
@@ -127,9 +129,9 @@ private fun FuelPage(
         Text("2023 EX-L", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
 
-        // One button for each FuelSource listed in data/HomeAssistant.kt.
+        // One button for each DataSource listed in data/HomeAssistant.kt.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FuelSource.entries.forEach { choice ->
+            DataSource.entries.forEach { choice ->
                 FilterChip(
                     selected = choice == source,
                     onClick = { onSourceChange(choice) },
@@ -139,7 +141,10 @@ private fun FuelPage(
         }
         Spacer(Modifier.height(16.dp))
 
-        FuelCard(source, reading)
+        // "status?.fuel" means: the fuel reading, or null while we're still checking.
+        FuelCard(source, status?.fuel)
+        Spacer(Modifier.height(16.dp))
+        EngineCard(source, status)
         Spacer(Modifier.height(24.dp))
 
         Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Text("Refresh now") }
@@ -151,13 +156,13 @@ private fun FuelPage(
 
 /** The card with the badge, the big number and the gauge bar. */
 @Composable
-private fun FuelCard(source: FuelSource, reading: FuelReading?) {
+private fun FuelCard(source: DataSource, reading: FuelReading?) {
     // This is a number only when there is a real reading. Otherwise it is null, never 0.
     val percent = (reading as? FuelReading.Available)?.percent
 
     // Simulated is purple, low fuel is amber, and everything else uses the app's main teal.
     val gaugeColor = when {
-        source == FuelSource.SIMULATED -> SimulatedPurple
+        source == DataSource.SIMULATED -> SimulatedPurple
         percent != null && percent <= LOW_FUEL_PERCENT -> WarningAmber
         else -> MaterialTheme.colorScheme.primary
     }
@@ -174,10 +179,10 @@ private fun FuelCard(source: FuelSource, reading: FuelReading?) {
     val explanation = when (reading) {
         null -> null
         is FuelReading.Available ->
-            if (source == FuelSource.LIVE && reading.percent <= LOW_FUEL_PERCENT) "Fuel is low" else null
+            if (source == DataSource.LIVE && reading.percent <= LOW_FUEL_PERCENT) "Fuel is low" else null
         FuelReading.NoCurrentReading -> when (source) {
-            FuelSource.LIVE -> "Your Passport isn't sending a reading right now."
-            FuelSource.SIMULATED -> "The simulator isn't running."
+            DataSource.LIVE -> "Your Passport isn't sending a reading right now."
+            DataSource.SIMULATED -> "The simulator isn't running."
         }
         is FuelReading.Problem -> reading.message
     }
@@ -215,26 +220,75 @@ private fun FuelCard(source: FuelSource, reading: FuelReading?) {
     }
 }
 
+/** The smaller card that says whether the engine is running. */
+@Composable
+private fun EngineCard(source: DataSource, status: PassportStatus?) {
+    val engine = status?.engine
+
+    // SAFE TO CHANGE: the words in quotes.
+    val headline = when (engine) {
+        null -> "Checking..."
+        EngineReading.Running -> "Running"
+        EngineReading.Off -> "Off"
+        EngineReading.NoCurrentReading, is EngineReading.Problem -> "Unavailable"
+    }
+
+    // Color is only used for a running engine. It matches the fuel card: purple means simulated.
+    val headlineColor = when {
+        engine != EngineReading.Running -> MaterialTheme.colorScheme.onSurface
+        source == DataSource.SIMULATED -> SimulatedPurple
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    // Usually the fuel card has already explained what's wrong, so don't say it twice.
+    val fuelProblem = (status?.fuel as? FuelReading.Problem)?.message
+    val engineProblem = (engine as? EngineReading.Problem)?.message
+    val explanation = engineProblem.takeIf { fuelProblem == null }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text(
+                // Repeat the "simulated" warning here, so this card is clear on its own too.
+                if (source == DataSource.SIMULATED) "Engine (simulated)" else "Engine",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                headline,
+                color = headlineColor,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            explanation?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
 // Previews appear inside Android Studio (choose "Split" at the top right of the editor), so you
 // can see design changes without a phone. They use made-up numbers and are never shown in the app.
 
 @Preview
 @Composable
-private fun AvailablePreview() = PreviewPage(FuelSource.LIVE, FuelReading.Available(28.6))
+private fun AvailablePreview() =
+    PreviewPage(DataSource.LIVE, FuelReading.Available(28.6), EngineReading.Running)
 
 @Preview
 @Composable
-private fun UnavailablePreview() = PreviewPage(FuelSource.LIVE, FuelReading.NoCurrentReading)
+private fun UnavailablePreview() =
+    PreviewPage(DataSource.LIVE, FuelReading.NoCurrentReading, EngineReading.NoCurrentReading)
 
 @Preview
 @Composable
-private fun SimulatedPreview() = PreviewPage(FuelSource.SIMULATED, FuelReading.Available(62.0))
+private fun SimulatedPreview() =
+    PreviewPage(DataSource.SIMULATED, FuelReading.Available(62.0), EngineReading.Off)
 
 @Composable
-private fun PreviewPage(source: FuelSource, reading: FuelReading) {
+private fun PreviewPage(source: DataSource, fuel: FuelReading, engine: EngineReading) {
     PassportPilotTheme {
         androidx.compose.material3.Surface {
-            FuelPage(source, reading, onSourceChange = {}, onRefresh = {}, onEditConnection = {})
+            FuelPage(source, PassportStatus(fuel, engine), onSourceChange = {}, onRefresh = {}, onEditConnection = {})
         }
     }
 }

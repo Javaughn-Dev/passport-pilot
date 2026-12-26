@@ -44,8 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.passportpilot.app.LOCAL_NETWORK_PERMISSION
 import com.passportpilot.app.PERMISSION_HELP
 import com.passportpilot.app.data.Connection
+import com.passportpilot.app.data.DataSource
 import com.passportpilot.app.data.FuelReading
-import com.passportpilot.app.data.FuelSource
 import com.passportpilot.app.data.cleanAddress
 import com.passportpilot.app.data.fetchFuel
 import com.passportpilot.app.needsLocalNetworkPermission
@@ -84,7 +84,7 @@ fun SetupScreen(
     fun testAndSave(connection: Connection) {
         isTesting = true
         scope.launch {
-            val result = fetchFuel(connection, FuelSource.LIVE)
+            val result = fetchFuel(connection, DataSource.LIVE)
             isTesting = false
             if (result is FuelReading.Problem) {
                 message = result.message
@@ -137,7 +137,7 @@ fun SetupScreen(
         Text("Connect to Home Assistant", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Passport Pilot reads your fuel level from Home Assistant. It can't control your car.",
+            "Passport Pilot reads your fuel level and engine status from Home Assistant. It can't control your car.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))

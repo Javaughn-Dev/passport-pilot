@@ -1,6 +1,6 @@
 # Passport Pilot app: a guide for non-coders
 
-The app asks Home Assistant for the fuel level and shows it. It only reads. It cannot control the car.
+The app asks Home Assistant for the fuel level and engine status, and shows them. It only reads. It cannot control the car.
 
 ```text
 Passport → laptop → Home Assistant → this app
@@ -13,7 +13,7 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 | I want to change... | Open this file |
 | --- | --- |
 | Colors | `java/com/passportpilot/app/ui/theme/Color.kt` |
-| Titles, wording or layout of the fuel page | `java/com/passportpilot/app/ui/FuelScreen.kt` |
+| Titles, wording or layout of the main page | `java/com/passportpilot/app/ui/FuelScreen.kt` |
 | When the gauge turns amber, or how often it checks | Near the top of `FuelScreen.kt` |
 | The names on the two source buttons | `java/com/passportpilot/app/data/HomeAssistant.kt` |
 | The setup page | `java/com/passportpilot/app/ui/SetupScreen.kt` |
@@ -22,7 +22,7 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 Change these only with help:
 
 - `ConnectionStore.kt` keeps the access token encrypted.
-- `cleanAddress` and `parseFuelReading` in `HomeAssistant.kt` are safety rules.
+- `cleanAddress`, `parseFuelReading` and `parseEngineReading` in `HomeAssistant.kt` are safety rules.
 - `AndroidManifest.xml` lists what the app is allowed to do.
 
 ## How to make a change

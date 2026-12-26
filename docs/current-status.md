@@ -1,6 +1,14 @@
 # Project status
 
-## Current checkpoint: the Android app reads from Home Assistant (2026-12-26)
+## Current checkpoint: engine status works in simulation (2026-12-26)
+- The bridge now reads engine speed with every fuel reading and publishes `ON`, `OFF` or `unknown` on `passport/engine` (simulated: `passport/sim/engine`). Every reply must agree. A missing or conflicting answer is `unknown`, never off.
+- **Passport Engine** and **Passport Simulated Engine** are registered in Home Assistant through MQTT discovery. A fresh subscriber received both retained configurations. No engine readings had been sent at that point.
+- The app shows an engine card: **Running**, **Off** or **Unavailable**. With the ignition off the car does not answer, so expect **Unavailable** then. **Off** means the ignition is on and the engine is not turning.
+- All 24 bridge tests and 9 app tests passed. Running, off, expired, unknown, missing sensor and lost connection were checked on an Android 17 emulator with a pretend Home Assistant.
+- The owner confirmed the simulation test passed on their phone with the real Home Assistant.
+- **Not yet verified:** engine status with the vehicle.
+
+## The Android app reads from Home Assistant (2026-12-26)
 - Task 2.1: the Android Studio **Empty Activity** (Compose) project in [`android/`](../android) built and ran on the owner's Galaxy S24 Ultra (Android 17). The owner saw the Hello screen, and `adb` confirmed `com.passportpilot.app` is installed.
 - Task 2.3 is built: the app reads `sensor.passport_fuel` from Home Assistant every 10 seconds while open, with a separate, clearly labelled simulated source. Missing, invalid or failed readings show **Unavailable**. It has no control features. See the [plain-English guide](../android/README.md).
 - The access token is entered on the phone and stored encrypted with an Android Keystore key. Android 17 requires the **Nearby devices** permission to reach a home address, so the app asks for it.
@@ -79,7 +87,7 @@ Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommend
 
 ## Next steps
 1. Compare the live card with the dash after driving or refuelling, to check a changing level.
-2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Then tasks 2.4 to 2.7: engine running status, dashboard polish, pull to refresh and the architecture document. Never put the token in the project or in chat.
+2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Test the live engine status with the vehicle in the same visit (part of task 2.4). Then tasks 2.5 to 2.7: dashboard polish, pull to refresh and the architecture document. Never put the token in the project or in chat.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.

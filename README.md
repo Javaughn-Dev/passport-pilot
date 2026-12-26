@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) reads the fuel level from Home Assistant and has been tested on the owner's phone.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) reads the fuel level from Home Assistant and has been tested on the owner's phone. Engine status works in simulation; the vehicle test is next.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -55,7 +55,7 @@ Run the offline checks from the project folder. These only need Python:
 python -m unittest discover -s tests -v
 python bridge/fuel_bridge.py --once
 ```
-Expected: `SIMULATED passport/sim/fuel: 62.0`. This is a fixed test value.
+Expected: `SIMULATED passport/sim/fuel: 62.0` and `SIMULATED passport/sim/engine: ON`. These are fixed test values.
 
 ## Check simulated fuel in Home Assistant
 The [one-shot simulation](docs/01-obd-data.md#home-assistant-listener-check--2026-12-25) reached Home Assistant through Mosquitto. To repeat it, use the broker that Home Assistant's MQTT integration connects to.
@@ -81,7 +81,7 @@ The bridge defaults to port 1883 on a trusted LAN; keep the broker private and u
 bash simulate-fuel.sh
 ```
 
-The shortcut enters `pilot`, loads the trusted `.env` and sends a simulated `62.0` every 30 seconds. Leave the terminal open while using the gauge. Stop with Ctrl+C. After 90 seconds without a reading, the card can show **Entity is currently unavailable**. Restart the shortcut to restore the gauge; there's no need to recreate the card.
+The shortcut enters `pilot`, loads the trusted `.env` and sends a simulated `62.0` and a running engine every 30 seconds. Add `--sim-engine off` to simulate a stopped engine. Leave the terminal open while using the gauge. Stop with Ctrl+C. After 90 seconds without a reading, the card can show **Entity is currently unavailable**. Restart the shortcut to restore the gauge; there's no need to recreate the card.
 
 If the broker doesn't acknowledge an update, the repeating simulator opens a fresh connection at the next interval. It stops after three consecutive failures. Check that the broker is running and the laptop is on the trusted network before restarting.
 
@@ -123,7 +123,7 @@ If Home Assistant says **Custom element doesn't exist**, check that `/local/pass
 
 **The owner confirmed live fuel in Home Assistant on 2026-12-26.** A separate subscriber received five consecutive live readings about 30 seconds apart. Real readings use a separate sensor, **Passport Fuel** (`sensor.passport_fuel`), on `passport/fuel`. It stays unavailable until the car sends a reading.
 
-**Before going to the car,** run this in a **Bazzite terminal in the project folder**. It registers the live sensor and checks the broker without contacting the vehicle or sending a reading:
+**Before going to the car,** run this in a **Bazzite terminal in the project folder**. It registers the live fuel and engine sensors and checks the broker without contacting the vehicle or sending a reading:
 
 ```bash
 bash live-fuel.sh --check
@@ -139,7 +139,7 @@ bash live-fuel.sh
 
 1. The script checks the broker, connects and shows one reading. Compare it with the dash.
 2. Type `y` only if it matches. Any other answer stops without sending anything.
-3. It takes a fresh reading and sends one every 30 seconds. Press Ctrl+C to stop.
+3. It takes fresh fuel and engine readings and sends them every 30 seconds. Press Ctrl+C to stop.
 4. Check that the live card changes to **Unavailable** after 90 seconds. Switch the ignition off and unplug the adapter.
 
 The Panlong drops an idle Bluetooth link, so the bridge connects afresh for each reading. If a read fails, the bridge sends nothing, reconnects at the next interval and takes a new reading. It stops after five consecutive failures and never repeats the last value. After an unconfirmed MQTT delivery it takes a new reading at the next interval, and stops after three consecutive failures.

@@ -1,5 +1,5 @@
 /*
- * HomeAssistant.kt: asks Home Assistant for the fuel level.
+ * HomeAssistant.kt: asks Home Assistant for the fuel level and engine status.
  *
  * THE BIG PICTURE
  *   Passport -> laptop -> Home Assistant -> (this file) -> your phone screen
@@ -22,25 +22,34 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The two places a fuel number can come from. They are kept separate on purpose,
+ * The two places readings can come from. They are kept separate on purpose,
  * so a practice number can never be mistaken for the real car.
  *
  * SAFE TO CHANGE: the text in quotes for buttonLabel and badge (what you see on screen).
- * CHANGE WITH CARE: entityId must exactly match the sensor's "Entity ID" in Home Assistant.
+ * CHANGE WITH CARE: each EntityId must exactly match the sensor's "Entity ID" in Home Assistant.
  */
-enum class FuelSource(val entityId: String, val buttonLabel: String, val badge: String) {
+enum class DataSource(
+    val fuelEntityId: String,
+    val engineEntityId: String,
+    val buttonLabel: String,
+    val badge: String,
+) {
     LIVE(
-        entityId = "sensor.passport_fuel",
+        fuelEntityId = "sensor.passport_fuel",
+        engineEntityId = "binary_sensor.passport_engine",
         buttonLabel = "My Passport",
         badge = "SENSOR",
     ),
     SIMULATED(
-        entityId = "sensor.passport_simulated_fuel",
+        fuelEntityId = "sensor.passport_simulated_fuel",
+        engineEntityId = "binary_sensor.passport_simulated_engine",
         buttonLabel = "Simulated",
         badge = "SIMULATED: NOT YOUR CAR",
     ),
@@ -62,19 +71,75 @@ sealed interface FuelReading {
     data class Problem(val message: String) : FuelReading
 }
 
+/** Every possible answer to "is the engine running?" */
+sealed interface EngineReading {
+    data object Running : EngineReading
+
+    /** The car answered, and the engine isn't turning. */
+    data object Off : EngineReading
+
+    /** No up-to-date answer. This is NOT the same as Off: the engine could be running. */
+    data object NoCurrentReading : EngineReading
+
+    data class Problem(val message: String) : EngineReading
+}
+
+/** One complete set of readings, taken at the same time. */
+data class PassportStatus(val fuel: FuelReading, val engine: EngineReading)
+
+/** What came back when we asked Home Assistant about one sensor. Only used inside this file. */
+private sealed interface Reply {
+    data class Answer(val json: String) : Reply
+    data class Problem(val message: String) : Reply
+}
+
 // How long to wait for Home Assistant before giving up. 1000 milliseconds = 1 second.
 private const val TIMEOUT_MILLISECONDS = 8_000
 
+private const val NOT_HOME_ASSISTANT =
+    "That address answered, but not like Home Assistant. Check the address."
+
 /**
- * Asks Home Assistant for one fuel reading.
+ * Asks for the fuel level and the engine status.
  *
  * "suspend" means this can take a while, so it waits in the background and the screen never freezes.
  */
-suspend fun fetchFuel(connection: Connection, source: FuelSource): FuelReading =
+suspend fun fetchStatus(connection: Connection, source: DataSource): PassportStatus = coroutineScope {
+    // "async" starts a question without waiting, so both are asked at once.
+    // "await" then waits for each answer.
+    val fuel = async { fetchFuel(connection, source) }
+    val engine = async { fetchEngine(connection, source) }
+    PassportStatus(fuel.await(), engine.await())
+}
+
+/** Asks for the fuel level only. */
+suspend fun fetchFuel(connection: Connection, source: DataSource): FuelReading =
+    when (val reply = askHomeAssistant(connection, source.fuelEntityId)) {
+        is Reply.Problem -> FuelReading.Problem(reply.message)
+        is Reply.Answer -> try {
+            parseFuelReading(reply.json)
+        } catch (_: JSONException) {
+            FuelReading.Problem(NOT_HOME_ASSISTANT)
+        }
+    }
+
+/** Asks for the engine status only. */
+suspend fun fetchEngine(connection: Connection, source: DataSource): EngineReading =
+    when (val reply = askHomeAssistant(connection, source.engineEntityId)) {
+        is Reply.Problem -> EngineReading.Problem(reply.message)
+        is Reply.Answer -> try {
+            parseEngineReading(reply.json)
+        } catch (_: JSONException) {
+            EngineReading.Problem(NOT_HOME_ASSISTANT)
+        }
+    }
+
+/** Sends one read-only question to Home Assistant about one sensor. */
+private suspend fun askHomeAssistant(connection: Connection, entityId: String): Reply =
     // Dispatchers.IO is Android's background lane for slow work such as network requests.
     withContext(Dispatchers.IO) {
         // Example of the finished address: http://192.168.1.50/api/states/sensor.passport_fuel
-        val url = URL("${connection.address}/api/states/${source.entityId}")
+        val url = URL("${connection.address}/api/states/$entityId")
         val request = url.openConnection() as HttpURLConnection
         try {
             request.requestMethod = "GET" // GET means "read". It never changes anything.
@@ -90,17 +155,15 @@ suspend fun fetchFuel(connection: Connection, source: FuelSource): FuelReading =
 
             // Every web server replies with a number. 200 means OK, and 404 means "not found".
             when (val code = request.responseCode) {
-                200 -> parseFuelReading(request.inputStream.bufferedReader().use { it.readText() })
-                401 -> FuelReading.Problem("Home Assistant didn't accept the token. Create a new one and enter it again.")
-                403 -> FuelReading.Problem("Home Assistant is blocking this phone. Check its notifications for a login warning.")
-                404 -> FuelReading.Problem("Home Assistant has no sensor called ${source.entityId}.")
-                else -> FuelReading.Problem("Home Assistant gave an unexpected reply (code $code). Check the address.")
+                200 -> Reply.Answer(request.inputStream.bufferedReader().use { it.readText() })
+                401 -> Reply.Problem("Home Assistant didn't accept the token. Create a new one and enter it again.")
+                403 -> Reply.Problem("Home Assistant is blocking this phone. Check its notifications for a login warning.")
+                404 -> Reply.Problem("Home Assistant has no sensor called $entityId.")
+                else -> Reply.Problem("Home Assistant gave an unexpected reply (code $code). Check the address.")
             }
         } catch (_: IOException) {
             // IOException covers network trouble: wrong address, no Wi-Fi, or no answer in time.
-            FuelReading.Problem("Can't reach Home Assistant. Check that the phone is on your home Wi-Fi.")
-        } catch (_: JSONException) {
-            FuelReading.Problem("That address answered, but not like Home Assistant. Check the address.")
+            Reply.Problem("Can't reach Home Assistant. Check that the phone is on your home Wi-Fi.")
         } finally {
             // "finally" always runs, whether it worked or not. It hangs up the connection.
             request.disconnect()
@@ -128,6 +191,19 @@ fun parseFuelReading(json: String): FuelReading {
     val percent = state.toDouble()
     return if (percent in 0.0..100.0) FuelReading.Available(percent) else FuelReading.NoCurrentReading
 }
+
+/**
+ * Turns Home Assistant's reply into an EngineReading.
+ *
+ * SAFETY RULE: only an exact "off" counts as Off. Anything unclear becomes "no current reading",
+ * so the app never claims the engine is off when it doesn't know.
+ */
+fun parseEngineReading(json: String): EngineReading =
+    when (JSONObject(json).getString("state")) {
+        "on" -> EngineReading.Running
+        "off" -> EngineReading.Off
+        else -> EngineReading.NoCurrentReading
+    }
 
 /**
  * Tidies the address you type in, and checks that it is safe to use.

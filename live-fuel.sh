@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Send real, read-only fuel readings to Home Assistant until Ctrl+C.
+# Send real, read-only fuel and engine readings to Home Assistant until Ctrl+C.
 # Nothing is sent until the first reading is confirmed against the dash.
 # "bash live-fuel.sh --check" tests only the Home Assistant side, without the car.
 set -eu

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from bridge.bluetooth_obd import BluetoothOBD
+from bridge.bluetooth_obd import BluetoothOBD, exchange
 
 
 class BluetoothTests(unittest.TestCase):
@@ -52,6 +52,15 @@ class BluetoothTests(unittest.TestCase):
                 self.assertIsNone(self.car.read_fuel())
         self.sock.recv.return_value = b"41 2F 00\r>"
         self.assertEqual(self.car.read_fuel(), 0)
+
+    def test_rpm_can_be_read_again_and_commands_stay_read_only(self):
+        self.sock.recv.return_value = b"41 0C 0C 60\r41 0C 00 00\r>"
+        self.assertEqual(self.car.read_rpms(), [0, 792])
+        self.sock.sendall.assert_called_once_with(b"010C\r")
+        self.sock.recv.return_value = b"NO DATA\r>"
+        self.assertEqual(self.car.read_rpms(), [])
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            exchange(self.sock, "04")  # Clears trouble codes, so it must be refused.
 
     def test_disconnect_before_prompt_discards_partial_reading(self):
         self.sock.recv.side_effect = [b"41 2F 00\r", b""]
