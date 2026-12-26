@@ -1,11 +1,12 @@
 # Project status
 
-## Current checkpoint: Phase 2 started, first app running on the phone (2026-12-26)
+## Current checkpoint: the Android app reads from Home Assistant (2026-12-26)
 - Task 2.1: the Android Studio **Empty Activity** (Compose) project in [`android/`](../android) built and ran on the owner's Galaxy S24 Ultra (Android 17). The owner saw the Hello screen, and `adb` confirmed `com.passportpilot.app` is installed.
 - Task 2.3 is built: the app reads `sensor.passport_fuel` from Home Assistant every 10 seconds while open, with a separate, clearly labelled simulated source. Missing, invalid or failed readings show **Unavailable**. It has no control features. See the [plain-English guide](../android/README.md).
 - The access token is entered on the phone and stored encrypted with an Android Keystore key. Android 17 requires the **Nearby devices** permission to reach a home address, so the app asks for it.
 - Verified on an Android 17 emulator against a pretend Home Assistant with a fake token: address checks, permission denied then allowed, wrong token, 28.6%, simulated 62%, unavailable, low fuel, 0%, reopening and a lost connection. The token was not found unencrypted in the app's storage. All 8 unit tests passed.
-- **Not yet verified:** the app with the real Home Assistant on the owner's phone, using simulated and then live data.
+- The owner ran the app on their phone with the real Home Assistant. The **Simulated** reading came through, and it changed to **Unavailable** after the simulator was stopped with Ctrl+C.
+- **Still to confirm:** the app showing a live reading from the vehicle under **My Passport**.
 - Use the Android Studio 2026.2.3 copy in the home folder (`~/android-studio/bin/studio`). The older 2026.2.2 Toolbox copy has no SDK configured and shows an **SDK Problem** message.
 
 ## Phase 1 complete: live fuel every 30 seconds, seen on the owner's phone (2026-12-26)
@@ -78,7 +79,7 @@ Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommend
 
 ## Next steps
 1. Compare the live card with the dash after driving or refuelling, to check a changing level.
-2. Phase 2 of the [original roadmap](original-roadmap.md), tasks 2.2 and 2.3: create a Home Assistant access token, enter it in the app on the phone, and check the simulated reading, then the live one. Never put the token in the project or in chat.
+2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Then tasks 2.4 to 2.7: engine running status, dashboard polish, pull to refresh and the architecture document. Never put the token in the project or in chat.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.
