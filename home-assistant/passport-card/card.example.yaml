@@ -1,0 +1,3 @@
+# Dashboard → Edit → Add card → Manual
+type: custom:passport-fuel-card
+entity: sensor.passport_simulated_fuel

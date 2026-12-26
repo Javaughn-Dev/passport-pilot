@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passport EX-L · Card preview</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; padding:20px 12px; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr); place-items:center;
+      color-scheme:dark; color:#eaf1fa; background:radial-gradient(ellipse at 50% 35%,#1b2430,#0a0d12 80%);
+      font:14px/1.4 system-ui,sans-serif }
+    main { width:min(100%, 500px); min-width:0 }
+    passport-fuel-card { display:block; border-radius:22px; box-shadow:0 30px 65px #0005 }
+    details { margin:20px 4px 0; color:#a7b4c4; font-size:13px }
+    summary { cursor:pointer; width:fit-content; margin:auto; padding:5px 10px }
+    .row { display:flex; align-items:center; gap:12px; padding:14px 6px 2px; flex-wrap:wrap }
+    label { display:inline-flex; align-items:center; gap:4px }
+    input { accent-color:#59e2d6; vertical-align:middle }
+    input[type=range] { min-width:80px; flex:1 }
+    #note { margin:10px 5px 0; text-align:center; line-height:1.6 }
+  </style>
+  <script src="./passport-card.js" defer></script>
+</head>
+<body>
+  <main>
+    <passport-fuel-card></passport-fuel-card>
+    <details>
+      <summary>Preview controls</summary>
+      <div class="row">
+        <label for="level">Fuel level</label>
+        <input id="level" type="range" min="0" max="100" step="0.1" value="62">
+        <label><input id="offline" type="checkbox"> Unavailable</label>
+      </div>
+      <div id="note">Preview only · No connection to your vehicle or Home Assistant</div>
+    </details>
+  </main>
+  <script>
+    addEventListener("DOMContentLoaded", () => {
+      const card = document.querySelector("passport-fuel-card");
+      const slider = document.querySelector("#level");
+      const offline = document.querySelector("#offline");
+      const entity = "sensor.passport_simulated_fuel";
+      card.setConfig({ entity });
+      function update() {
+        slider.disabled = offline.checked;
+        card.hass = { connected: true, states: {
+          [entity]: { state: offline.checked ? "unavailable" : slider.value, attributes: { unit_of_measurement: "%" } },
+        }};
+      }
+      slider.oninput = offline.onchange = update;
+      card.addEventListener("hass-more-info", () => {
+        document.querySelector("details").open = true;
+        document.querySelector("#note").textContent = "In Home Assistant, tapping Fuel level opens the sensor’s details.";
+      });
+      update();
+    });
+  </script>
+</body>
+</html>

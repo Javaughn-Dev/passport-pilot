@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on the simulated fuel gauge. Sending live fuel readings to Home Assistant is the next checkpoint. The Android app and 3D twin are planned.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is ready to preview locally. Sending live fuel readings to Home Assistant and building the Android app are still ahead.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -93,6 +93,32 @@ To display the gauge:
 2. Open an editable dashboard, select **Edit → Add card → Gauge**, and choose that entity.
 3. Set the minimum to `0`, maximum to `100`, and keep **Simulated** in the name. Save the card. Alternatively, paste the [gauge card YAML](home-assistant/simulated-fuel-gauge.example.yaml) into a Manual card, adjusting the entity ID if needed.
 
+## 3D Passport fuel card
+
+The [custom card](home-assistant/passport-card/passport-card.js) shows a rotatable, stylized 2023 Honda Passport EX-L in Platinum White Pearl. It reads the same Home Assistant sensor as the built-in gauge. The model, lighting and controls are in one JavaScript file.
+
+![Local preview of the dark showroom card with a pearl-white Passport and 62% simulated fuel](docs/images/passport-fuel-card.png)
+
+**Try it on the laptop:** open [preview.html](home-assistant/passport-card/preview.html) from the project folder in Brave. Keep `passport-card.js` beside it. Drag the SUV sideways or use the arrows. Select **360°** to reset. Expand **Preview controls** to move the fuel slider or try **Unavailable**. These controls use local examples without contacting Home Assistant, MQTT or the vehicle.
+
+**Add it to Home Assistant** alongside the existing gauge:
+
+1. Copy only `home-assistant/passport-card/passport-card.js` into `www` in the **Home Assistant configuration directory** (usually `/config/www/passport-card.js`). If you just created `www`, restart Home Assistant once. Files there are publicly served by Home Assistant.
+2. In Home Assistant, open **Settings → Dashboards → ⋮ → Resources → Add resource**. If **Resources** is missing, enable **Advanced mode** in your profile.
+3. Enter `/local/passport-card.js?v=1` as the URL and choose **JavaScript module**. Save and refresh the dashboard.
+4. Choose **Edit dashboard → Add card → Manual**, paste the [card YAML](home-assistant/passport-card/card.example.yaml) below and save. If the simulated entity was renamed, use its actual ID.
+
+```yaml
+type: custom:passport-fuel-card
+entity: sensor.passport_simulated_fuel
+```
+
+5. From a **Bazzite terminal in the project folder**, run `bash simulate-fuel.sh`. Check that both cards show **62%** and the new card says **Simulated**. Tap **Fuel level** for Home Assistant's sensor details. Press Ctrl+C to stop; after the sensor's 90-second expiry, check for **Unavailable**.
+
+The gauge changes to amber at or below 15%. A valid zero displays **0%**. Missing, disconnected, unknown or invalid readings display **Unavailable**. Home Assistant handles expiry, so a stable fuel level can stay on screen while the bridge keeps reporting it. The card defaults to the **Simulated** label. Only after a separate vehicle sensor has been verified should a card use that entity with `simulated: false` (label: **Sensor**).
+
+If Home Assistant says **Custom element doesn't exist**, check that `/local/passport-card.js?v=1` loads on your Home Assistant server and that the resource type is **JavaScript module**. When replacing the file, increment `v=1` to `v=2` in the existing resource and refresh.
+
 ## Other live connections and MQTT
 For the Panlong bridge inside **pilot**, activate the existing Python environment and run the following from the project folder. This is the underlying one-shot command for the shortcut:
 ```bash
@@ -123,6 +149,6 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - simulate-fuel.sh — keep the simulated dashboard gauge updated without a vehicle
 - bridge/ — fuel bridge, Bluetooth Classic support and optional adapter diagnostics
 - tests/ — offline fuel and Bluetooth response tests
-- home-assistant/ — simulated sensor discovery payload, gauge card and manual MQTT examples
+- home-assistant/ — simulated sensor discovery payload, gauge, 3D fuel card and manual MQTT examples
 
 Keep adapter addresses and private diagnostics in `local/` and broker credentials in `.env`. Both are excluded from Git.
