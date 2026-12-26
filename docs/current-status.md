@@ -1,6 +1,12 @@
 # Project status
 
-## Current checkpoint: engine status works in simulation (2026-12-26)
+## Current checkpoint: new app design with the 3D Passport (2026-12-26)
+- The app's main page now follows the Home Assistant card: showroom background, rotating Passport, source label, segmented fuel gauge and engine line. Pulling down refreshes, replacing the button. This covers roadmap tasks 2.5 and 2.6 and brings a first 3D view forward from Phase 3.
+- The app packs the same `passport-card.js` as the Home Assistant card. It runs in a WebView limited to one built-in page, with network and file access blocked. The model remains illustrative and does not show door, lock or light status.
+- Checked on an Android 17 emulator with a pretend Home Assistant: dragging (including diagonally), rotate and reset buttons, pull to refresh, live, simulated, low, unavailable, returning to the app and 150% text. No crashes. All 9 app tests passed.
+- Installed on the owner's phone, and the owner approved it for commit.
+
+## Engine status works in simulation (2026-12-26)
 - The bridge now reads engine speed with every fuel reading and publishes `ON`, `OFF` or `unknown` on `passport/engine` (simulated: `passport/sim/engine`). Every reply must agree. A missing or conflicting answer is `unknown`, never off.
 - **Passport Engine** and **Passport Simulated Engine** are registered in Home Assistant through MQTT discovery. A fresh subscriber received both retained configurations. No engine readings had been sent at that point.
 - The app shows an engine card: **Running**, **Off** or **Unavailable**. With the ignition off the car does not answer, so expect **Unavailable** then. **Off** means the ignition is on and the engine is not turning.
@@ -87,7 +93,7 @@ Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommend
 
 ## Next steps
 1. Compare the live card with the dash after driving or refuelling, to check a changing level.
-2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Test the live engine status with the vehicle in the same visit (part of task 2.4). Then tasks 2.5 to 2.7: dashboard polish, pull to refresh and the architecture document. Never put the token in the project or in chat.
+2. Phase 2 of the [original roadmap](original-roadmap.md), task 2.3: confirm a live vehicle reading in the app. Test the live engine status with the vehicle in the same visit (part of task 2.4). Then task 2.7: the architecture document. Never put the token in the project or in chat.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.

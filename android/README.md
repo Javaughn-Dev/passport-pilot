@@ -14,6 +14,8 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 | --- | --- |
 | Colors | `java/com/passportpilot/app/ui/theme/Color.kt` |
 | Titles, wording or layout of the main page | `java/com/passportpilot/app/ui/FuelScreen.kt` |
+| The fuel gauge's blocks | `java/com/passportpilot/app/ui/FuelGauge.kt` |
+| The size of the car area | Search for `CarView(` in `FuelScreen.kt` |
 | When the gauge turns amber, or how often it checks | Near the top of `FuelScreen.kt` |
 | The names on the two source buttons | `java/com/passportpilot/app/data/HomeAssistant.kt` |
 | The setup page | `java/com/passportpilot/app/ui/SetupScreen.kt` |
@@ -23,13 +25,15 @@ Change these only with help:
 
 - `ConnectionStore.kt` keeps the access token encrypted.
 - `cleanAddress`, `parseFuelReading` and `parseEngineReading` in `HomeAssistant.kt` are safety rules.
+- `CarView.kt` and `assets/car.html` show the 3D car in a locked-down mini browser.
+- `home-assistant/passport-card/passport-card.js`, at the top of the project, is the 3D car itself. The app and the Home Assistant card share it.
 - `AndroidManifest.xml` lists what the app is allowed to do.
 
 ## How to make a change
 
 1. Open the `android` folder in Android Studio 2026.2.3.
 2. Edit one small thing. **Ctrl+Z** undoes it.
-3. For design changes, open `FuelScreen.kt` and choose **Split** at the top right to see a preview.
+3. For design changes, open `FuelScreen.kt` and choose **Split** at the top right to see a preview. The 3D car only appears on a phone.
 4. Connect the phone and click the green **Run ▶** button.
 5. After editing `HomeAssistant.kt`, right-click `HomeAssistantTest.kt` (under `app/src/test`) and choose **Run**. Green means the safety rules still hold.
 

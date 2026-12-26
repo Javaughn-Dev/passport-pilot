@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The silver badge beside the title. pathData is a list of pen movements that draw a shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="58dp" android:height="48dp"
+    android:viewportWidth="58" android:viewportHeight="48">
+    <path android:strokeWidth="3.3"
+        android:pathData="M29,3C6,3 2,4 3,19l1,13c1,11 3,12 25,12s24,-1 25,-12l1,-13C56,4 52,3 29,3Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="29" android:startY="3" android:endX="29" android:endY="44">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.42" android:color="#FFDBE1E8" />
+                <item android:offset="0.58" android:color="#FFA3B0BE" />
+                <item android:offset="1" android:color="#FFF9FBFE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M11,8h4.5l4.3,10q1,2.6 4.6,2.6h9.2q3.6,0 4.6,-2.6l4.3,-10H47l-3.5,31H37l-1.1,-8.2q-0.5,-3 -3.5,-3h-6.8q-3,0 -3.5,3L21,39h-6.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="29" android:startY="8" android:endX="29" android:endY="39">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.42" android:color="#FFDBE1E8" />
+                <item android:offset="0.58" android:color="#FFA3B0BE" />
+                <item android:offset="1" android:color="#FFF9FBFE" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

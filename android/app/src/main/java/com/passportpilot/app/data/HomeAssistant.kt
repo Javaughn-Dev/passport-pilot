@@ -45,13 +45,13 @@ enum class DataSource(
         fuelEntityId = "sensor.passport_fuel",
         engineEntityId = "binary_sensor.passport_engine",
         buttonLabel = "My Passport",
-        badge = "SENSOR",
+        badge = "Sensor",
     ),
     SIMULATED(
         fuelEntityId = "sensor.passport_simulated_fuel",
         engineEntityId = "binary_sensor.passport_simulated_engine",
         buttonLabel = "Simulated",
-        badge = "SIMULATED: NOT YOUR CAR",
+        badge = "Simulated",
     ),
 }
 

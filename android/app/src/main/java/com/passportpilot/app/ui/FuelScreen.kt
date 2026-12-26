@@ -6,6 +6,11 @@
  */
 package com.passportpilot.app.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,15 +19,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +42,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +59,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.passportpilot.app.PERMISSION_HELP
+import com.passportpilot.app.R
 import com.passportpilot.app.data.Connection
 import com.passportpilot.app.data.DataSource
 import com.passportpilot.app.data.EngineReading
@@ -48,9 +67,17 @@ import com.passportpilot.app.data.FuelReading
 import com.passportpilot.app.data.PassportStatus
 import com.passportpilot.app.data.fetchStatus
 import com.passportpilot.app.needsLocalNetworkPermission
+import com.passportpilot.app.ui.theme.CardBackground
+import com.passportpilot.app.ui.theme.CardOutline
+import com.passportpilot.app.ui.theme.DeepTeal
 import com.passportpilot.app.ui.theme.PassportPilotTheme
 import com.passportpilot.app.ui.theme.SimulatedPurple
+import com.passportpilot.app.ui.theme.StudioFloor
+import com.passportpilot.app.ui.theme.StudioTop
+import com.passportpilot.app.ui.theme.StudioWall
+import com.passportpilot.app.ui.theme.Teal
 import com.passportpilot.app.ui.theme.WarningAmber
+import com.passportpilot.app.ui.theme.WarningOrange
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -78,21 +105,26 @@ fun FuelScreen(
     // so a simulated reading can't linger under the real car's name.
     var status by remember(source) { mutableStateOf<PassportStatus?>(null) }
 
-    // Tapping "Refresh now" adds 1, which restarts the LaunchedEffect below.
+    // Pulling down adds 1, which restarts the LaunchedEffect below and checks straight away.
     var refreshCount by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) } // True while the spinner is showing.
 
     // LaunchedEffect runs in the background. It restarts when anything in its ( ) changes.
     LaunchedEffect(connection, source, refreshCount) {
+        var keepOnScreen = isRefreshing // After a pull, leave the readings up until new ones arrive.
+
         // Only check while the app is visible, to save battery.
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             // Coming back to the app? Clear the old readings until there are new ones.
-            status = null
+            if (!keepOnScreen) status = null
+            keepOnScreen = false
             while (true) { // Repeats until you leave the page or the app.
                 status = if (needsLocalNetworkPermission(context, connection.address)) {
                     PassportStatus(FuelReading.Problem(PERMISSION_HELP), EngineReading.Problem(PERMISSION_HELP))
                 } else {
                     fetchStatus(connection, source)
                 }
+                isRefreshing = false
                 delay(CHECK_EVERY_MILLISECONDS)
             }
         }
@@ -101,85 +133,153 @@ fun FuelScreen(
     FuelPage(
         source = source,
         status = status,
+        isRefreshing = isRefreshing,
         onSourceChange = { source = it },
-        onRefresh = { refreshCount++ },
+        onRefresh = {
+            isRefreshing = true
+            refreshCount++
+        },
         onEditConnection = onEditConnection,
         modifier = modifier,
     )
 }
 
 /** The visible part of the page. It only draws what it is given. */
+@OptIn(ExperimentalMaterial3Api::class) // Pull-to-refresh is a newer Android feature.
 @Composable
 private fun FuelPage(
     source: DataSource,
     status: PassportStatus?,
+    isRefreshing: Boolean,
     onSourceChange: (DataSource) -> Unit,
     onRefresh: () -> Unit,
     onEditConnection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+    // Pulling down anywhere inside this box runs onRefresh and shows a spinner.
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
     ) {
-        // SAFE TO CHANGE: the title and the line under it.
-        Text("Honda Passport", style = MaterialTheme.typography.headlineLarge)
-        Text("2023 EX-L", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PassportCard(source, status)
+            Spacer(Modifier.height(16.dp))
 
-        // One button for each DataSource listed in data/HomeAssistant.kt.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DataSource.entries.forEach { choice ->
-                FilterChip(
-                    selected = choice == source,
-                    onClick = { onSourceChange(choice) },
-                    label = { Text(choice.buttonLabel) },
-                )
+            // One button for each DataSource listed in data/HomeAssistant.kt.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DataSource.entries.forEach { choice ->
+                    FilterChip(
+                        selected = choice == source,
+                        onClick = { onSourceChange(choice) },
+                        label = { Text(choice.buttonLabel) },
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-
-        // "status?.fuel" means: the fuel reading, or null while we're still checking.
-        FuelCard(source, status?.fuel)
-        Spacer(Modifier.height(16.dp))
-        EngineCard(source, status)
-        Spacer(Modifier.height(24.dp))
-
-        Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Text("Refresh now") }
-        TextButton(onClick = onEditConnection, modifier = Modifier.fillMaxWidth()) {
-            Text("Connection settings")
+            TextButton(onClick = onEditConnection) { Text("Connection settings") }
         }
     }
 }
 
-/** The card with the badge, the big number and the gauge bar. */
+/** The big card, styled like the one on your Home Assistant dashboard. */
 @Composable
-private fun FuelCard(source: DataSource, reading: FuelReading?) {
+private fun PassportCard(source: DataSource, status: PassportStatus?) {
+    Surface(
+        shape = RoundedCornerShape(22.dp), // SAFE TO CHANGE: how round the corners are.
+        color = CardBackground,
+        border = BorderStroke(1.dp, CardOutline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 640.dp), // Stops the card getting too wide on a tablet.
+    ) {
+        Column {
+            // The showroom: a top-to-bottom color blend with the title and car on it.
+            Column(
+                Modifier.background(
+                    Brush.verticalGradient(
+                        0f to StudioTop,
+                        0.55f to StudioWall,
+                        1f to StudioFloor,
+                    ),
+                ),
+            ) {
+                CardHeader(source)
+                CarView(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(256.dp), // SAFE TO CHANGE: how tall the car area is.
+                )
+            }
+            HorizontalDivider(color = CardOutline)
+            // "status?.fuel" means: the fuel reading, or null while we're still checking.
+            FuelSection(source, status?.fuel)
+            HorizontalDivider(color = CardOutline)
+            EngineSection(source, status)
+        }
+    }
+}
+
+/** The badge, the car's name, and the label saying where the readings come from. */
+@Composable
+private fun CardHeader(source: DataSource) {
+    Row(
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.honda_badge), contentDescription = null, Modifier.width(42.dp))
+        Spacer(Modifier.width(12.dp))
+        // weight(1f) gives the title all the room left over by the badge and label.
+        Column(Modifier.weight(1f)) {
+            // SAFE TO CHANGE: the title and the line under it.
+            Text("Honda Passport", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "2023 EX-L · Platinum White Pearl",
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+
+        // Purple means simulated, so practice data always stands out from the real car.
+        val labelColor = if (source == DataSource.SIMULATED) SimulatedPurple else Teal
+        Text(
+            "● ${source.badge}",
+            color = labelColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .background(labelColor.copy(alpha = 0.1f), CircleShape)
+                .border(1.dp, labelColor.copy(alpha = 0.3f), CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** The fuel level: an icon, the big number and the gauge. */
+@Composable
+private fun FuelSection(source: DataSource, reading: FuelReading?) {
     // This is a number only when there is a real reading. Otherwise it is null, never 0.
     val percent = (reading as? FuelReading.Available)?.percent
+    val isLow = percent != null && percent <= LOW_FUEL_PERCENT
 
-    // Simulated is purple, low fuel is amber, and everything else uses the app's main teal.
-    val gaugeColor = when {
-        source == DataSource.SIMULATED -> SimulatedPurple
-        percent != null && percent <= LOW_FUEL_PERCENT -> WarningAmber
-        else -> MaterialTheme.colorScheme.primary
-    }
-
-    // The big text. SAFE TO CHANGE: the words in quotes.
-    val headline = when (reading) {
-        null -> "Checking..."
-        // "%.1f" means one number after the decimal point. "%%" prints a % sign.
-        is FuelReading.Available -> String.format(Locale.US, "%.1f%%", reading.percent)
-        FuelReading.NoCurrentReading, is FuelReading.Problem -> "Unavailable"
+    val mainColor = when {
+        percent == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        isLow -> WarningAmber
+        else -> Teal
     }
 
     // The smaller explanation at the bottom. null means there's nothing to explain.
+    // SAFE TO CHANGE: the words in quotes.
     val explanation = when (reading) {
         null -> null
-        is FuelReading.Available ->
-            if (source == DataSource.LIVE && reading.percent <= LOW_FUEL_PERCENT) "Fuel is low" else null
+        is FuelReading.Available -> if (isLow) "Fuel is low" else null
         FuelReading.NoCurrentReading -> when (source) {
             DataSource.LIVE -> "Your Passport isn't sending a reading right now."
             DataSource.SIMULATED -> "The simulator isn't running."
@@ -187,83 +287,101 @@ private fun FuelCard(source: DataSource, reading: FuelReading?) {
         is FuelReading.Problem -> reading.message
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text(source.badge, color = gaugeColor, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.height(16.dp))
-            Text("Fuel level", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                headline,
-                // SAFE TO CHANGE: text size. Numbers are drawn larger than words.
-                fontSize = if (percent != null) 64.sp else 36.sp,
-                lineHeight = 72.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(16.dp))
-
-            // The bar is only drawn for a real reading, so "Unavailable" can't look like an empty tank.
+    Column(Modifier.padding(20.dp)) {
+        InfoRow(icon = R.drawable.ic_fuel, iconColor = mainColor, label = "Fuel level") {
             if (percent != null) {
-                LinearProgressIndicator(
-                    // The bar expects 0.0 to 1.0, so divide the percentage by 100.
-                    progress = { (percent / 100).toFloat() },
-                    color = gaugeColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp),
+                // "%.1f" keeps one number after the decimal point. A ".0" ending is dropped,
+                // so 62.0 is shown as 62.
+                val number = String.format(Locale.US, "%.1f", percent).removeSuffix(".0")
+                Text(
+                    // Joins two styles in one line: a big number and a smaller colored % sign.
+                    buildAnnotatedString {
+                        append(number)
+                        withStyle(SpanStyle(color = mainColor, fontSize = 24.sp)) { append("%") }
+                    },
+                    fontSize = 40.sp, // SAFE TO CHANGE: size of the big number.
+                    lineHeight = 44.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
-            }
-            explanation?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                StatusWord(if (reading == null) "Checking..." else "Unavailable", mainColor)
             }
         }
+        Spacer(Modifier.height(14.dp))
+        FuelGauge(
+            percent = percent,
+            startColor = if (isLow) WarningOrange else DeepTeal,
+            endColor = if (isLow) WarningAmber else Teal,
+        )
+        Explanation(explanation)
     }
 }
 
-/** The smaller card that says whether the engine is running. */
+/** The line that says whether the engine is running. */
 @Composable
-private fun EngineCard(source: DataSource, status: PassportStatus?) {
+private fun EngineSection(source: DataSource, status: PassportStatus?) {
     val engine = status?.engine
 
     // SAFE TO CHANGE: the words in quotes.
-    val headline = when (engine) {
+    val word = when (engine) {
         null -> "Checking..."
         EngineReading.Running -> "Running"
         EngineReading.Off -> "Off"
         EngineReading.NoCurrentReading, is EngineReading.Problem -> "Unavailable"
     }
-
-    // Color is only used for a running engine. It matches the fuel card: purple means simulated.
-    val headlineColor = when {
-        engine != EngineReading.Running -> MaterialTheme.colorScheme.onSurface
-        source == DataSource.SIMULATED -> SimulatedPurple
-        else -> MaterialTheme.colorScheme.primary
+    val color = when (engine) {
+        EngineReading.Running -> Teal
+        EngineReading.Off -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    // Usually the fuel card has already explained what's wrong, so don't say it twice.
+    // Usually the fuel section has already explained what's wrong, so don't say it twice.
     val fuelProblem = (status?.fuel as? FuelReading.Problem)?.message
     val engineProblem = (engine as? EngineReading.Problem)?.message
-    val explanation = engineProblem.takeIf { fuelProblem == null }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Text(
-                // Repeat the "simulated" warning here, so this card is clear on its own too.
-                if (source == DataSource.SIMULATED) "Engine (simulated)" else "Engine",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                headline,
-                color = headlineColor,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            explanation?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Column(Modifier.padding(20.dp)) {
+        InfoRow(
+            icon = R.drawable.ic_engine,
+            iconColor = color,
+            // Repeat the "simulated" warning here, so this line is clear on its own too.
+            label = if (source == DataSource.SIMULATED) "Engine (simulated)" else "Engine",
+        ) {
+            StatusWord(word, color)
         }
+        Explanation(engineProblem.takeIf { fuelProblem == null })
     }
+}
+
+// ---- Small pieces shared by the fuel and engine sections ----
+
+/** One line with an icon and label on the left, and "value" on the right. */
+@Composable
+private fun InfoRow(
+    @DrawableRes icon: Int,
+    iconColor: Color,
+    label: String,
+    value: @Composable () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), contentDescription = null, tint = iconColor)
+        Spacer(Modifier.width(10.dp))
+        Text(label, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        value()
+    }
+}
+
+/** A single status word, such as "Running" or "Unavailable". */
+@Composable
+private fun StatusWord(word: String, color: Color) {
+    Text(word, color = color, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+}
+
+/** A smaller explanation. Draws nothing when there's nothing to say. */
+@Composable
+private fun Explanation(text: String?) {
+    if (text == null) return
+    Spacer(Modifier.height(12.dp))
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 // Previews appear inside Android Studio (choose "Split" at the top right of the editor), so you
@@ -287,8 +405,11 @@ private fun SimulatedPreview() =
 @Composable
 private fun PreviewPage(source: DataSource, fuel: FuelReading, engine: EngineReading) {
     PassportPilotTheme {
-        androidx.compose.material3.Surface {
-            FuelPage(source, PassportStatus(fuel, engine), onSourceChange = {}, onRefresh = {}, onEditConnection = {})
+        Surface {
+            FuelPage(
+                source, PassportStatus(fuel, engine), isRefreshing = false,
+                onSourceChange = {}, onRefresh = {}, onEditConnection = {},
+            )
         }
     }
 }

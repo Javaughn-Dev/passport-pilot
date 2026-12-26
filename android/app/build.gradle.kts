@@ -35,6 +35,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // Packs the 3D car from the Home Assistant card into the app, so both share one file.
+    sourceSets {
+        getByName("main") {
+            assets.directories.add("../../home-assistant/passport-card")
+        }
+    }
     buildFeatures {
         compose = true // Compose is the toolkit that draws the screens
     }
