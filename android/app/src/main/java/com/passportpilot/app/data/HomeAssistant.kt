@@ -1,0 +1,184 @@
+/*
+ * HomeAssistant.kt: asks Home Assistant for the fuel level.
+ *
+ * THE BIG PICTURE
+ *   Passport -> laptop -> Home Assistant -> (this file) -> your phone screen
+ *
+ * This file only READS. Nothing in it can control the car or change Home Assistant.
+ *
+ * HOW TO READ KOTLIN (the language used in this app)
+ *   val   = a named value that never changes
+ *   var   = a named value that can change
+ *   fun   = a function: a named set of steps you can run
+ *   ?     = "this might be empty". String? is either some text or nothing (null).
+ *   //    = a comment. The phone ignores it. So is anything between slash-star marks, like this.
+ */
+package com.passportpilot.app.data
+
+// "import" lines borrow tools that Android and Kotlin already provide.
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * The two places a fuel number can come from. They are kept separate on purpose,
+ * so a practice number can never be mistaken for the real car.
+ *
+ * SAFE TO CHANGE: the text in quotes for buttonLabel and badge (what you see on screen).
+ * CHANGE WITH CARE: entityId must exactly match the sensor's "Entity ID" in Home Assistant.
+ */
+enum class FuelSource(val entityId: String, val buttonLabel: String, val badge: String) {
+    LIVE(
+        entityId = "sensor.passport_fuel",
+        buttonLabel = "My Passport",
+        badge = "SENSOR",
+    ),
+    SIMULATED(
+        entityId = "sensor.passport_simulated_fuel",
+        buttonLabel = "Simulated",
+        badge = "SIMULATED: NOT YOUR CAR",
+    ),
+}
+
+/**
+ * Every possible answer to "how much fuel is there?"
+ *
+ * "sealed" means these three are the only options, so the screen has to handle all of them.
+ */
+sealed interface FuelReading {
+    /** A real number, for example 28.6. */
+    data class Available(val percent: Double) : FuelReading
+
+    /** Home Assistant answered, but has no up-to-date number. Normal when the car isn't sending. */
+    data object NoCurrentReading : FuelReading
+
+    /** Something went wrong. The message explains it in plain words. */
+    data class Problem(val message: String) : FuelReading
+}
+
+// How long to wait for Home Assistant before giving up. 1000 milliseconds = 1 second.
+private const val TIMEOUT_MILLISECONDS = 8_000
+
+/**
+ * Asks Home Assistant for one fuel reading.
+ *
+ * "suspend" means this can take a while, so it waits in the background and the screen never freezes.
+ */
+suspend fun fetchFuel(connection: Connection, source: FuelSource): FuelReading =
+    // Dispatchers.IO is Android's background lane for slow work such as network requests.
+    withContext(Dispatchers.IO) {
+        // Example of the finished address: http://192.168.1.50/api/states/sensor.passport_fuel
+        val url = URL("${connection.address}/api/states/${source.entityId}")
+        val request = url.openConnection() as HttpURLConnection
+        try {
+            request.requestMethod = "GET" // GET means "read". It never changes anything.
+            request.connectTimeout = TIMEOUT_MILLISECONDS
+            request.readTimeout = TIMEOUT_MILLISECONDS
+            request.useCaches = false // Always ask for a new answer, never reuse an old one.
+
+            // Don't follow a redirect to another address, because that could hand it your token.
+            request.instanceFollowRedirects = false
+
+            // This is how the app proves it is allowed in. "Bearer" is the wording Home Assistant expects.
+            request.setRequestProperty("Authorization", "Bearer ${connection.token}")
+
+            // Every web server replies with a number. 200 means OK, and 404 means "not found".
+            when (val code = request.responseCode) {
+                200 -> parseFuelReading(request.inputStream.bufferedReader().use { it.readText() })
+                401 -> FuelReading.Problem("Home Assistant didn't accept the token. Create a new one and enter it again.")
+                403 -> FuelReading.Problem("Home Assistant is blocking this phone. Check its notifications for a login warning.")
+                404 -> FuelReading.Problem("Home Assistant has no sensor called ${source.entityId}.")
+                else -> FuelReading.Problem("Home Assistant gave an unexpected reply (code $code). Check the address.")
+            }
+        } catch (_: IOException) {
+            // IOException covers network trouble: wrong address, no Wi-Fi, or no answer in time.
+            FuelReading.Problem("Can't reach Home Assistant. Check that the phone is on your home Wi-Fi.")
+        } catch (_: JSONException) {
+            FuelReading.Problem("That address answered, but not like Home Assistant. Check the address.")
+        } finally {
+            // "finally" always runs, whether it worked or not. It hangs up the connection.
+            request.disconnect()
+        }
+    }
+
+/**
+ * Turns Home Assistant's reply into a FuelReading.
+ *
+ * The reply is text in a format called JSON. It looks like this:
+ *   {"state": "28.6", "attributes": {"unit_of_measurement": "%"}}
+ *
+ * SAFETY RULE: anything that isn't clearly a percentage from 0 to 100 becomes "no current reading".
+ * It must never become 0, because 0 means an empty tank.
+ */
+fun parseFuelReading(json: String): FuelReading {
+    val reply = JSONObject(json)
+    val state = reply.getString("state")
+    val unit = reply.optJSONObject("attributes")?.optString("unit_of_measurement").orEmpty()
+
+    // This pattern means: digits, then optionally a dot and more digits. "unavailable" doesn't fit it.
+    val looksLikeANumber = Regex("""\d+(\.\d+)?""").matches(state)
+    if (!looksLikeANumber || unit != "%") return FuelReading.NoCurrentReading
+
+    val percent = state.toDouble()
+    return if (percent in 0.0..100.0) FuelReading.Available(percent) else FuelReading.NoCurrentReading
+}
+
+/**
+ * Tidies the address you type in, and checks that it is safe to use.
+ *
+ * Examples:
+ *   "192.168.1.50"                     becomes "http://192.168.1.50"
+ *   "http://192.168.1.50/lovelace/0"   becomes "http://192.168.1.50"
+ *
+ * If the address can't be used, it "throws" an IllegalArgumentException. That stops this function
+ * and passes the message to the setup screen, which shows it to you.
+ */
+fun cleanAddress(typed: String): String {
+    val text = typed.trim()
+    require(text.isNotEmpty()) { "Enter your Home Assistant address." }
+
+    val withScheme = if ("://" in text) text else "http://$text"
+    val parts = try {
+        URI(withScheme)
+    } catch (_: URISyntaxException) {
+        throw IllegalArgumentException("That address doesn't look right. Example: http://192.168.1.50")
+    }
+
+    val scheme = parts.scheme.lowercase()
+    val host = parts.host?.lowercase()
+    require(host != null && (scheme == "http" || scheme == "https") && parts.userInfo == null) {
+        "That address doesn't look right. Example: http://192.168.1.50"
+    }
+
+    // http:// is not encrypted, so others could read the token along the way. That's only
+    // accepted inside your own home network. Anywhere else, the address must use https://
+    require(scheme == "https" || isHomeNetworkHost(host)) {
+        "For an address outside your home network, use https:// to protect your token."
+    }
+
+    // A port is the optional number after a colon, such as :8123. It is -1 when there isn't one.
+    val port = if (parts.port == -1) "" else ":${parts.port}"
+    return "$scheme://$host$port"
+}
+
+/** True when the address belongs to a home network rather than the public internet. */
+fun isHomeNetworkHost(host: String): Boolean {
+    // Names such as "homeassistant" or "homeassistant.local" only work at home.
+    if (host.endsWith(".local") || Regex("[a-z][a-z0-9-]*").matches(host)) return true
+
+    // Otherwise expect four numbers with dots between them, such as 192.168.1.50
+    val numbers = host.split(".").map { it.toIntOrNull() ?: return false }
+    if (numbers.size != 4 || numbers.any { it !in 0..255 }) return false
+
+    // These ranges are reserved worldwide for private networks.
+    return numbers[0] == 10 ||
+        (numbers[0] == 192 && numbers[1] == 168) ||
+        (numbers[0] == 172 && numbers[1] in 16..31) ||
+        numbers[0] == 127 // 127.x.x.x always means "this same device".
+}

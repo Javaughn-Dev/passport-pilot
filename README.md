@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) has started: its first Hello screen runs on the owner's phone.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The [Android app](android) reads the fuel level from Home Assistant; testing it with the real server is next.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -173,7 +173,7 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot
 - live-fuel.sh — send dash-confirmed live readings to Home Assistant; `--check` tests the broker only
 - simulate-fuel.sh — keep the simulated dashboard gauge updated without a vehicle
-- android/ — Passport Pilot Android app (Kotlin, Compose); currently the starter screen
+- android/ — Passport Pilot Android app (Kotlin, Compose), with a [guide for non-coders](android/README.md)
 - bridge/ — fuel bridge, Bluetooth Classic support and optional adapter diagnostics
 - tests/ — offline fuel and Bluetooth response tests
 - home-assistant/ — live and simulated sensor discovery payloads, gauge, 3D fuel card and manual MQTT examples

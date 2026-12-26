@@ -1,3 +1,9 @@
+/*
+ * Type.kt: text styles (font, thickness and size).
+ *
+ * Anything not listed here uses Android's standard style. "sp" is a text size that also
+ * respects the font size chosen in the phone's settings.
+ */
 package com.passportpilot.app.ui.theme
 
 import androidx.compose.material3.Typography
@@ -6,29 +12,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Set of Material typography styles to start with
 val Typography = Typography(
+    // bodyLarge is the normal text used almost everywhere in the app.
     bodyLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
+        fontSize = 16.sp, // SAFE TO CHANGE: normal text size
+        lineHeight = 24.sp, // Keep this about 1.5 times fontSize
+        letterSpacing = 0.5.sp,
     ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
 )

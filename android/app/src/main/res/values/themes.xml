@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The look of the empty window while the app is starting. Theme.kt takes over after that. -->
 <resources>
-
-    <style name="Theme.PassportPilot" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.PassportPilot" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/page_background</item>
+    </style>
 </resources>

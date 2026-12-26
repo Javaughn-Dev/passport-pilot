@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android blocks unencrypted http:// addresses unless an app asks for them.
+    Home Assistant normally uses http:// at home, so this app asks.
+
+    Android's setting can't say "home addresses only", so the app checks that itself:
+    cleanAddress() in HomeAssistant.kt refuses http:// for anything outside your home network.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
