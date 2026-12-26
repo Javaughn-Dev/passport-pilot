@@ -1,12 +1,25 @@
 # Phase 1 status — 2026-12-25
 
-## Current checkpoint: live fuel verified on the Passport
+## Current checkpoint: Home Assistant dashboard displayed 62% simulated fuel
+- MQTT discovery registered **Passport Simulated Fuel**. A fresh subscriber verified that Mosquitto retained the configuration at `homeassistant/sensor/passport_pilot_sim_fuel/config`. The owner confirmed the entity displayed **62%** in Home Assistant.
+- An independent subscriber received five non-retained, QoS 1 simulated readings over 120.02 seconds. The timed test stopped after the fifth reading.
+- After updates stopped, the owner verified `sensor.passport_simulated_fuel` was `unavailable` in **Developer tools → States**. The configured expiry is 90 seconds; the exact transition time was not measured.
+- The dashboard initially showed **Entity is currently unavailable** after the simulation stopped. The owner confirmed the gauge displayed **62%** when simulated updates resumed. [Restart the simulator](../README.md#simulated-fuel-sensor-and-gauge) with `bash simulate-fuel.sh` from the project folder. Discovery only needs to run once.
+- A later run stopped early on an unconfirmed MQTT delivery. The cause is unknown. The repeating simulator now retries with a fresh connection on the next interval and stops after three consecutive failures.
+- **Shortcut verified in `pilot`:** an independent subscriber received three non-retained QoS 1 readings from `bash simulate-fuel.sh` at 0.00, 30.01 and 60.01 seconds. The shortcut exited cleanly on interrupt. All nine offline tests passed, including recovery after a missed acknowledgement and stopping after repeated failures.
+
+## Python bridge → Mosquitto → Home Assistant verified in simulation
+- The owner published `62.0` in Home Assistant's **MQTT settings**. The listener received it on `passport/sim/fuel` with QoS 0 and retain off. Retyping both topic fields resolved a control-character error.
+- From `pilot`, `python bridge/fuel_bridge.py --mqtt --once` sent a second simulated `62.0` to `passport/sim/fuel`. Mosquitto acknowledged the QoS 1 publication. The owner confirmed a second reading appeared in Home Assistant without another manual publish.
+- Broker settings are saved in the laptop's ignored `.env` with owner-only permissions. [Repeat the bridge check](../README.md#check-simulated-fuel-in-home-assistant) with the listener running.
+
+## Live fuel verified on the Passport
 - The saved Panlong address matched a paired, bonded and trusted `OBDII` with both BLE and Serial Port services. A second `OBDII` had only the Serial Port service. A fresh service lookup returned `JL_SPP`, RFCOMM **channel 1**.
 - A direct socket from `pilot` connected without `/dev/rfcomm0`. The adapter identified itself as `ELM327 v1.5`. One of the two responding controllers advertised standard fuel PID `012F`. The car returned **28.6%**, consistent with the owner's dashboard observation of just above one quarter. Both RPM responses decoded to **0 RPM**. Adapter voltage was **11.7 V** with ignition on and engine off.
 - The one-shot Bluetooth bridge matched the recorded replies in an offline replay inside `pilot`. The private logs and verified address are under ignored `local/`.
 - **Idle RPM fix:** the owner reported `unknown` with the engine running. A short read-only idle check returned two valid RPM replies each time; three of four pairs differed by 1–4 RPM. The bridge now displays distinct readings side by side. All four samples passed an offline CLI replay in `pilot`, along with zero and missing-data cases. Seven unit tests and compilation passed. The owner confirmed the updated script is working.
 - **Repeat:** from a Bazzite terminal in this folder, `bash read-fuel.sh` enters `pilot` and takes one live reading. See [setup and shutdown](../README.md#read-the-passport-once-with-the-paired-panlong).
-- **Next:** verify the Home Assistant listener using `passport/sim/fuel`. No actual vehicle data has been published to MQTT or confirmed in Home Assistant.
+- No actual vehicle data has been published to MQTT or confirmed in Home Assistant.
 
 ## 2026-12-22: simulated MQTT delivery verified locally
 - Inspected `~/Projects/passport`: it contains the original `ble_scan.py`, `ble_connect.py` and `.venv`. The bridge runs from this separate project folder.
@@ -28,10 +41,8 @@
 Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommendation was green OBDLink LX Bluetooth, model 427201, Amazon ASIN B00H9S71LW (https://www.amazon.com/dp/B00H9S71LW). Its documented Classic SPP/ELM-compatible interface is promising; exact Bazzite/Distrobox/Honda/Python-OBD combination and PID support are untested. No purchase confirmed. No reliable non-clone under $20 was established. Wired OBDLink SX USB or vLinker FS USB are alternatives if Bluetooth is not required. Generic cheap FORScan USB adapters were considered but not proven non-clones.
 
 ## Next steps
-1. Check whether Home Assistant and its MQTT broker are running. Start listening to `passport/sim/fuel` in Home Assistant before publishing the one-shot simulation.
-2. Verify the simulated sensor displays 62% with the repeating bridge and becomes unavailable after 90 seconds without updates.
-3. At the next owner-present, parked outdoor test, check the shortcut against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
-4. Confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
+1. At the next owner-approved, parked outdoor test, check the live fuel reading against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
+2. Configure a separate live fuel sensor and confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.

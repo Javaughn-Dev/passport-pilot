@@ -44,6 +44,33 @@ The broker log confirmed QoS 1 (acknowledged delivery) and retain off for all th
 
 The live bridge uses `passport/fuel`. Missing or ambiguous fuel data produces `unknown`; a broken socket stops the bridge. If updates stop, the [example Home Assistant sensors](../home-assistant/mqtt-sensors.example.yaml) are configured to expire after 90 seconds.
 
+## Home Assistant listener check · 2026-12-25
+
+In **MQTT settings**, the owner started listening to `passport/sim/fuel` and used **Publish a packet** to send `62.0` to the same topic. The listener displayed `62.0` with QoS 0 and retain off. A control-character error on the first attempt cleared after manually retyping the topic in both fields.
+
+With the listener still running, the Python bridge in `pilot` sent a separate, non-retained `62.0` on `passport/sim/fuel`. Mosquitto acknowledged the publish at QoS 1. The owner confirmed a second message appeared in Home Assistant without another manual publish.
+
+```text
+Python simulator in pilot → Mosquitto → Home Assistant MQTT listener
+                            passport/sim/fuel
+```
+
+The [one-shot bridge check](../README.md#check-simulated-fuel-in-home-assistant) verifies the simulated message path.
+
+## Home Assistant MQTT discovery · 2026-12-25
+
+The bridge published a retained, QoS 1 [discovery configuration](../home-assistant/simulated-fuel.discovery.json) to `homeassistant/sensor/passport_pilot_sim_fuel/config`. A new MQTT subscriber received the same configuration. The owner then confirmed **Passport Simulated Fuel** displayed **62%** in Home Assistant.
+
+During a two-minute simulation, an independent subscriber received five `62.0` readings at 0.00, 30.01, 60.02, 90.02 and 120.02 seconds. All five were QoS 1 and non-retained. The bridge stopped after the fifth message.
+
+The sensor listens only to `passport/sim/fuel`. It accepts percentages from 0 to 100, maps invalid input to unknown and has a 90-second expiry. Retaining only the configuration allows Home Assistant to rediscover the sensor without replaying an old fuel level.
+
+After the test, a fresh subscriber found no retained fuel reading. The owner confirmed `sensor.passport_simulated_fuel` was `unavailable` in **Developer tools → States** after the expiry window. The last MQTT message can still be visible in the listener.
+
+The [dashboard gauge](../README.md#simulated-fuel-sensor-and-gauge) showed an unavailable warning while the simulator was stopped. After the bridge resumed publishing to `passport/sim/fuel`, the owner confirmed that the same card displayed **62%**. Delivery of real fuel readings on `passport/fuel` remains unverified.
+
+After a subsequent run ended on an unconfirmed publish, the repeating simulator gained bounded retries. An independent subscriber verified three simulated `62.0` readings from `bash simulate-fuel.sh` at 0.00, 30.01 and 60.01 seconds. The test then stopped cleanly. Retry behavior was tested offline with a simulated missing acknowledgement.
+
 ## Repeat the local check
 
 With Mosquitto 2.x and its client tools available in **pilot**, open three terminals in the project folder. Enter `distrobox enter pilot` from Bazzite in each one. Run these in order:

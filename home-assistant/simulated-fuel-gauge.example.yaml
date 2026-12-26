@@ -1,0 +1,8 @@
+# Home Assistant dashboard → Add card → Manual
+type: gauge
+entity: sensor.passport_simulated_fuel
+name: Passport Simulated Fuel
+min: 0
+max: 100
+unit: "%"
+needle: true

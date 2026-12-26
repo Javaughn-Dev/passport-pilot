@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. Simulated fuel updates have reached a local Mosquitto broker. The next step is verifying delivery in Home Assistant. The Android app and 3D twin are planned.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on the simulated fuel gauge. Sending live fuel readings to Home Assistant is the next checkpoint. The Android app and 3D twin are planned.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -58,10 +58,10 @@ python bridge/fuel_bridge.py --once
 Expected: `SIMULATED passport/sim/fuel: 62.0`. This is a fixed test value.
 
 ## Check simulated fuel in Home Assistant
-The [local Mosquitto check](docs/01-obd-data.md) passed. To verify delivery to Home Assistant, use the broker its MQTT integration connects to.
+The [one-shot simulation](docs/01-obd-data.md#home-assistant-listener-check--2026-12-25) reached Home Assistant through Mosquitto. To repeat it, use the broker that Home Assistant's MQTT integration connects to.
 
-1. In Home Assistant, open **Settings → Devices & services → MQTT → Configure**. Under **Listen to a topic**, enter `passport/sim/fuel` and select **Start listening**. Start here because these messages aren't retained.
-2. In the project folder inside **pilot**, copy `.env.example` to `.env` if you don't already have one. Edit `.env` locally with the broker host, port, username and password. Quote shell-special values. Only source a file you trust.
+1. In Home Assistant, open **Settings → Devices & services → MQTT → MQTT settings**. Under **Listen to a topic**, enter `passport/sim/fuel` and select **Start listening**. Start here because these messages aren't retained.
+2. In the project folder inside **pilot**, copy `.env.example` to `.env` if you don't already have one. Set `chmod 600 .env` and edit it locally with the broker host, port and dedicated MQTT login. Quote shell-special values. Only source a file you trust.
 3. With the Python environment active, load those settings and send one test reading:
 ```bash
 set -a
@@ -71,7 +71,27 @@ python bridge/fuel_bridge.py --mqtt --once
 ```
 Look for **`62.0` on `passport/sim/fuel` in Home Assistant**. The terminal prints a reading before delivery is confirmed. For updates every 30 seconds, run `python bridge/fuel_bridge.py --mqtt` and stop with Ctrl+C.
 
-The [example sensors](home-assistant/mqtt-sensors.example.yaml) are optional for the listener check. Merge them into your existing configuration to display **Passport Simulated Fuel** separately from live fuel. The bridge defaults to port 1883 on a trusted LAN; keep the broker private and use TLS and authentication across untrusted networks.
+The bridge defaults to port 1883 on a trusted LAN; keep the broker private and use TLS and authentication across untrusted networks.
+
+## Simulated fuel sensor and gauge
+
+**Already registered?** In a **Bazzite terminal** in this project folder, run:
+
+```bash
+bash simulate-fuel.sh
+```
+
+The shortcut enters `pilot`, loads the trusted `.env` and sends a simulated `62.0` every 30 seconds. Leave the terminal open while using the gauge. Stop with Ctrl+C. After 90 seconds without a reading, the card can show **Entity is currently unavailable**. Restart the shortcut to restore the gauge; there's no need to recreate the card.
+
+If the broker doesn't acknowledge an update, the repeating simulator opens a fresh connection at the next interval. It stops after three consecutive failures. Check that the broker is running and the laptop is on the trusted network before restarting.
+
+**First-time registration:** with MQTT discovery enabled and the default `homeassistant` prefix, run `python bridge/fuel_bridge.py --mqtt --discover-sim` once before starting the simulator. This publishes the [retained sensor configuration](home-assistant/simulated-fuel.discovery.json) and exits. The readings themselves are never retained. The [manual YAML example](home-assistant/mqtt-sensors.example.yaml) is an alternative; use only one registration method per sensor.
+
+To display the gauge:
+
+1. Go to **Settings → Devices & services → Entities** and find **Passport Simulated Fuel**. Check its entity ID; the default is `sensor.passport_simulated_fuel`.
+2. Open an editable dashboard, select **Edit → Add card → Gauge**, and choose that entity.
+3. Set the minimum to `0`, maximum to `100`, and keep **Simulated** in the name. Save the card. Alternatively, paste the [gauge card YAML](home-assistant/simulated-fuel-gauge.example.yaml) into a Manual card, adjusting the entity ID if needed.
 
 ## Other live connections and MQTT
 For the Panlong bridge inside **pilot**, activate the existing Python environment and run the following from the project folder. This is the underlying one-shot command for the shortcut:
@@ -100,8 +120,9 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - docs/current-status.md — detailed testing history and resume point
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot
+- simulate-fuel.sh — keep the simulated dashboard gauge updated without a vehicle
 - bridge/ — fuel bridge, Bluetooth Classic support and optional adapter diagnostics
 - tests/ — offline fuel and Bluetooth response tests
-- home-assistant/ — optional example MQTT sensor configuration
+- home-assistant/ — simulated sensor discovery payload, gauge card and manual MQTT examples
 
 Keep adapter addresses and private diagnostics in `local/` and broker credentials in `.env`. Both are excluded from Git.
