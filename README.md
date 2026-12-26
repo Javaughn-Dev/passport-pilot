@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is ready to preview locally. Sending live fuel readings to Home Assistant and building the Android app are still ahead.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and showing the simulated reading. Sending live fuel readings to Home Assistant and building the Android app are still ahead.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 

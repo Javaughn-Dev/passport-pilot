@@ -1,10 +1,11 @@
 # Phase 1 status — 2026-12-25
 
-## Current checkpoint: 3D Passport fuel card preview
+## Current checkpoint: 3D Passport fuel card running in Home Assistant
 - The [dark showroom card](../README.md#3d-passport-fuel-card) combines a rotatable, stylized Platinum White Pearl 2023 EX-L with the `sensor.passport_simulated_fuel` gauge. [Screenshot](images/passport-fuel-card.png) · [Offline preview](../home-assistant/passport-card/preview.html) · [Card YAML](../home-assistant/passport-card/card.example.yaml).
 - Verified in a local Chromium preview with example states: dragging, keyboard rotation, reset, the sensor details event, 0%, 62%, 100%, the 15% amber threshold and unavailable handling. Checked widths from 270 to 720 pixels. The preview loaded only the HTML and the card script.
 - These checks were repeated after the final model revision (side-profile opening view, see-through glass, roof rails and new wheels). Eight angles around the vehicle rendered cleanly with WebGL and with the Canvas fallback, with no console errors. The screenshot shows this version.
-- The 3D card is **not yet installed or verified in Home Assistant**. Its model is illustrative; only the gauge uses sensor data. The dashboard result below is for the built-in gauge.
+- **Installed in Home Assistant on 2026-12-26.** The file served at `/local/passport-card.js` matched the project copy by SHA-256. With the simulator running, the owner's dashboard showed the card at **62%**, labelled **Simulated**, with the model rotated from its opening view. After simulated updates stopped, the owner confirmed the card changed to **Unavailable**. The exact transition time was not measured.
+- The model is illustrative; only the gauge uses sensor data. No live vehicle data has been shown on the card. The dashboard result below is for the built-in gauge.
 
 ## Home Assistant dashboard displayed 62% simulated fuel
 - MQTT discovery registered **Passport Simulated Fuel**. A fresh subscriber verified that Mosquitto retained the configuration at `homeassistant/sensor/passport_pilot_sim_fuel/config`. The owner confirmed the entity displayed **62%** in Home Assistant.
@@ -47,9 +48,8 @@
 Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommendation was green OBDLink LX Bluetooth, model 427201, Amazon ASIN B00H9S71LW (https://www.amazon.com/dp/B00H9S71LW). Its documented Classic SPP/ELM-compatible interface is promising; exact Bazzite/Distrobox/Honda/Python-OBD combination and PID support are untested. No purchase confirmed. No reliable non-clone under $20 was established. Wired OBDLink SX USB or vLinker FS USB are alternatives if Bluetooth is not required. Generic cheap FORScan USB adapters were considered but not proven non-clones.
 
 ## Next steps
-1. Add the custom card alongside the built-in gauge in Home Assistant and compare the simulated reading and expiry.
-2. At the next owner-approved, parked outdoor test, check the live fuel reading against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
-3. Configure a separate live fuel sensor and confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
+1. At the next owner-approved, parked outdoor test, check the live fuel reading against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
+2. Configure a separate live fuel sensor and confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.
