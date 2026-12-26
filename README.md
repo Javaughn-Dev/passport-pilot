@@ -2,7 +2,7 @@
 
 DIY Android companion app for my 2023 Honda Passport — live vehicle telemetry, 3D digital twin, and Home Assistant integration.
 
-**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and showing the simulated reading. Sending live fuel readings to Home Assistant and building the Android app are still ahead.
+**Phase 1: read-only diagnostics.** The Python bridge reads fuel level, engine RPM and adapter voltage from the Passport over Bluetooth Classic. The Home Assistant dashboard displayed **62%** on its built-in simulated gauge. A [3D Passport fuel card](#3d-passport-fuel-card) is installed in Home Assistant and displays live fuel readings from the Passport, verified arriving every 30 seconds. The Android app is still ahead.
 
 [Project overview](docs/00-overview.md) · [Architecture diagram](docs/images/architecture.png) · [Live test results](docs/01-obd-data.md) · [Current status](docs/current-status.md)
 
@@ -119,6 +119,31 @@ The gauge changes to amber at or below 15%. A valid zero displays **0%**. Missin
 
 If Home Assistant says **Custom element doesn't exist**, check that `/local/passport-card.js?v=1` loads on your Home Assistant server and that the resource type is **JavaScript module**. When replacing the file, increment `v=1` to `v=2` in the existing resource and refresh.
 
+## Live fuel in Home Assistant
+
+**The owner confirmed live fuel in Home Assistant on 2026-12-26.** A separate subscriber received five consecutive live readings about 30 seconds apart. Real readings use a separate sensor, **Passport Fuel** (`sensor.passport_fuel`), on `passport/fuel`. It stays unavailable until the car sends a reading.
+
+**Before going to the car,** run this in a **Bazzite terminal in the project folder**. It registers the live sensor and checks the broker without contacting the vehicle or sending a reading:
+
+```bash
+bash live-fuel.sh --check
+```
+
+Add a second Manual card using the [live card YAML](home-assistant/passport-card/live-card.example.yaml). It is labelled **Sensor**; keep the **Simulated** card separate.
+
+**At the car:** park outdoors, set the parking brake, plug in the Panlong and turn the ignition **ON** with the engine off. Close any phone app using the adapter. Keep the laptop within Bluetooth range and on the network that reaches Home Assistant.
+
+```bash
+bash live-fuel.sh
+```
+
+1. The script checks the broker, connects and shows one reading. Compare it with the dash.
+2. Type `y` only if it matches. Any other answer stops without sending anything.
+3. It takes a fresh reading and sends one every 30 seconds. Press Ctrl+C to stop.
+4. Check that the live card changes to **Unavailable** after 90 seconds. Switch the ignition off and unplug the adapter.
+
+The Panlong drops an idle Bluetooth link, so the bridge connects afresh for each reading. If a read fails, the bridge sends nothing, reconnects at the next interval and takes a new reading. It stops after five consecutive failures and never repeats the last value. After an unconfirmed MQTT delivery it takes a new reading at the next interval, and stops after three consecutive failures.
+
 ## Other live connections and MQTT
 For the Panlong bridge inside **pilot**, activate the existing Python environment and run the following from the project folder. This is the underlying one-shot command for the shortcut:
 ```bash
@@ -146,9 +171,10 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - docs/current-status.md — detailed testing history and resume point
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot
+- live-fuel.sh — send dash-confirmed live readings to Home Assistant; `--check` tests the broker only
 - simulate-fuel.sh — keep the simulated dashboard gauge updated without a vehicle
 - bridge/ — fuel bridge, Bluetooth Classic support and optional adapter diagnostics
 - tests/ — offline fuel and Bluetooth response tests
-- home-assistant/ — simulated sensor discovery payload, gauge, 3D fuel card and manual MQTT examples
+- home-assistant/ — live and simulated sensor discovery payloads, gauge, 3D fuel card and manual MQTT examples
 
 Keep adapter addresses and private diagnostics in `local/` and broker credentials in `.env`. Both are excluded from Git.

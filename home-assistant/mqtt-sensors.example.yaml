@@ -1,6 +1,6 @@
 # Merge into your existing MQTT configuration, don't replace configuration.yaml.
 # Non-retained readings expire if the bridge stops publishing.
-# If using --discover-sim, omit the simulated sensor below to avoid a duplicate.
+# If using --discover-sim or --discover-live (live-fuel.sh), omit that sensor below to avoid a duplicate.
 mqtt:
   sensor:
     - name: "Passport Fuel Level"

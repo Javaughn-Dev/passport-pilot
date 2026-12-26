@@ -41,6 +41,18 @@ def connect_mqtt(host):
     return client
 
 
+def connect_bluetooth():
+    car = BluetoothOBD()
+    try:
+        voltage, rpms = car.connect(os.environ["OBD_BLUETOOTH_ADDRESS"])
+    except (OSError, ValueError):
+        car.close()
+        raise
+    speed = " / ".join(f"{rpm:g}" for rpm in rpms) or "unknown"
+    print(f"LIVE adapter: {voltage or 'unknown'} | Engine RPM: {speed}", flush=True)
+    return car
+
+
 def close_mqtt(client):
     client.disconnect()
     client.loop_stop()
@@ -53,6 +65,19 @@ def publish_confirmed(client, topic, payload, *, retain=False):
         raise RuntimeError("MQTT delivery not confirmed")
 
 
+def wait_for_next(started, interval):
+    # Count connection time as part of the interval so updates stay on schedule.
+    time.sleep(max(0, started + interval - time.monotonic()))
+
+
+def dash_matches():
+    try:
+        answer = input("Does this match the dashboard gauge? Type y to start sending: ")
+    except EOFError:
+        return False
+    return answer.strip().lower() in {"y", "yes"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Read actual vehicle")
@@ -61,13 +86,22 @@ def main():
     transport.add_argument("--bluetooth", action="store_true",
                            help="Paired Panlong on channel 1; set OBD_BLUETOOTH_ADDRESS")
     parser.add_argument("--mqtt", action="store_true", help="Publish to configured broker")
-    parser.add_argument("--discover-sim", action="store_true",
-                        help="Register only the simulated Home Assistant sensor and exit (requires --mqtt)")
+    discovery = parser.add_mutually_exclusive_group()
+    discovery.add_argument("--discover-sim", action="store_true",
+                           help="Register only the simulated Home Assistant sensor and exit (requires --mqtt)")
+    discovery.add_argument("--discover-live", action="store_true",
+                           help="Register the live sensor without contacting the vehicle or sending a reading, "
+                                "then exit (requires --mqtt)")
+    parser.add_argument("--confirm", action="store_true",
+                        help="Compare the first live reading with the dash before publishing")
     parser.add_argument("--once", action="store_true", help="Read once then exit")
     parser.add_argument("--interval", type=float, default=30)
     args = parser.parse_args()
-    if args.discover_sim and (not args.mqtt or args.live or args.port or args.bluetooth):
-        parser.error("--discover-sim requires --mqtt in simulation mode without a vehicle")
+    if (args.discover_sim or args.discover_live) and (
+            not args.mqtt or args.live or args.port or args.bluetooth):
+        parser.error("Sensor discovery requires --mqtt and no vehicle connection")
+    if args.confirm and not (args.live and args.mqtt):
+        parser.error("--confirm requires --live and --mqtt")
     if args.live and not (args.port or args.bluetooth):
         parser.error("--live requires --port or --bluetooth")
     if args.bluetooth and not args.live:
@@ -81,33 +115,67 @@ def main():
         parser.error("Set MQTT_HOST before publishing")
     topic = "passport/fuel" if args.live else "passport/sim/fuel"
     client = car = None
-    failures = 0
+    failures = car_failures = 0
     try:
         if args.bluetooth:
             try:
-                car = BluetoothOBD()
-                voltage, rpms = car.connect(os.environ["OBD_BLUETOOTH_ADDRESS"])
+                car = connect_bluetooth()
             except (OSError, ValueError) as exc:
                 raise SystemExit(f"Fuel unavailable: {exc}") from exc
-            speed = " / ".join(f"{rpm:g}" for rpm in rpms) or "unknown"
-            print(f"LIVE adapter: {voltage or 'unknown'} | Engine RPM: {speed}")
         elif args.live:
             import obd
             car = obd.OBD(args.port)
             if not car.is_connected():
                 raise RuntimeError("ECU connection failed; check adapter and ignition")
-        if args.discover_sim:
-            client = connect_mqtt(host)
-            config = Path(__file__).resolve().parents[1] / "home-assistant" / "simulated-fuel.discovery.json"
-            publish_confirmed(client, "homeassistant/sensor/passport_pilot_sim_fuel/config",
-                              config.read_text(encoding="utf-8"), retain=True)
-            print("Broker acknowledged discovery configuration for Passport Simulated Fuel.")
-            return
-        while True:
+        if args.discover_sim or args.discover_live:
+            filename, object_id, name = (
+                ("live-fuel.discovery.json", "passport_pilot_fuel", "Passport Fuel") if args.discover_live
+                else ("simulated-fuel.discovery.json", "passport_pilot_sim_fuel", "Passport Simulated Fuel"))
+            config = Path(__file__).resolve().parents[1] / "home-assistant" / filename
             try:
-                fuel = read_fuel(car) if args.live else 62.0
+                client = connect_mqtt(host)
+                publish_confirmed(client, f"homeassistant/sensor/{object_id}/config",
+                                  config.read_text(encoding="utf-8"), retain=True)
+            except (OSError, RuntimeError) as exc:
+                raise SystemExit(f"Home Assistant's broker is not reachable: {exc}") from exc
+            print(f"Broker acknowledged discovery configuration for {name}.")
+            return
+        if args.confirm:
+            try:
+                fuel = read_fuel(car)
             except (OSError, ValueError) as exc:
                 raise SystemExit(f"Fuel unavailable: {exc}") from exc
+            if fuel is None:
+                raise SystemExit("Fuel unavailable: no clear reading. Nothing was sent.")
+            print(f"LIVE fuel: {fuel:.1f}% (not sent yet)", flush=True)
+            if not dash_matches():
+                raise SystemExit("Stopped. Nothing was sent to Home Assistant.")
+            if not args.once:
+                print(f"Sending a new reading every {args.interval:g} seconds. "
+                      "It is quiet in between; press Ctrl+C to stop.", flush=True)
+        while True:
+            started = time.monotonic()
+            try:
+                if args.bluetooth and car is None:
+                    car = connect_bluetooth()
+                fuel = read_fuel(car) if args.live else 62.0
+                car_failures = 0
+                if args.bluetooth:
+                    # The Panlong drops an idle link, so connect afresh for each reading.
+                    car.close()
+                    car = None
+            except (OSError, ValueError) as exc:
+                car_failures += 1
+                if args.once or not args.bluetooth or car_failures >= 5:
+                    raise SystemExit(f"Fuel unavailable: {exc}") from exc
+                # Send nothing: Home Assistant expires the last reading by itself.
+                if car:
+                    car.close()
+                    car = None
+                print(f"Vehicle read failed ({exc}). Nothing sent; reconnecting at the next interval.",
+                      file=sys.stderr, flush=True)
+                wait_for_next(started, args.interval)
+                continue
             label = "LIVE" if args.live else "SIMULATED"
             payload = "unknown" if fuel is None else f"{fuel:.1f}"
             if args.live and not args.mqtt:
@@ -122,16 +190,16 @@ def main():
                     failures = 0
                 except (OSError, RuntimeError) as exc:
                     failures += 1
-                    if args.once or args.live or failures >= 3:
+                    if args.once or failures >= 3:
                         raise SystemExit(f"MQTT update failed: {exc}") from exc
                     if client is not None:
                         close_mqtt(client)
                         client = None
-                    print("Simulated update unconfirmed; reconnecting at the next interval.",
+                    print(f"{label} update unconfirmed; reconnecting at the next interval.",
                           file=sys.stderr, flush=True)
             if args.once:
                 break
-            time.sleep(args.interval)
+            wait_for_next(started, args.interval)
     except KeyboardInterrupt:
         pass
     finally:

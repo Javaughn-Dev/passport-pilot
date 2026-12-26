@@ -1,0 +1,4 @@
+# Real vehicle readings. Dashboard → Edit → Add card → Manual
+type: custom:passport-fuel-card
+entity: sensor.passport_fuel
+simulated: false

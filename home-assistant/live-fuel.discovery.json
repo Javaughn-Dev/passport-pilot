@@ -1,0 +1,11 @@
+{
+  "name": "Passport Fuel",
+  "unique_id": "passport_pilot_fuel",
+  "default_entity_id": "sensor.passport_fuel",
+  "state_topic": "passport/fuel",
+  "unit_of_measurement": "%",
+  "icon": "mdi:gas-station",
+  "qos": 1,
+  "expire_after": 90,
+  "value_template": "{{ value | float if is_number(value) and 0 <= (value | float) <= 100 else 'None' }}"
+}

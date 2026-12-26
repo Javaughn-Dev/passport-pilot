@@ -1,11 +1,32 @@
 # Phase 1 status — 2026-12-25
 
-## Current checkpoint: 3D Passport fuel card running in Home Assistant
+## Phase 1 complete: live fuel every 30 seconds, seen on the owner's phone (2026-12-26)
+- With the connect-per-reading bridge running against the vehicle, an independent subscriber received **five consecutive live readings of 28.6%** on `passport/fuel`, at gaps of 29.84, 29.83, 30.30 and 29.89 seconds. All were QoS 1 and non-retained. The owner had already confirmed the reading against the dash and seen it on the live Home Assistant card.
+- The owner confirmed the live reading appeared on their phone, meeting the roadmap's Phase 1 checkpoint.
+- Only a steady level has been observed so far. A changing fuel level, long runs and unattended use are untested. Earlier runs are recorded below.
+
+### How the live test got there
+- The owner tested with the vehicle and confirmed live fuel in Home Assistant. Their dashboard screenshot shows the live card, labelled **Sensor**, at **28.6%**. This matches the 2026-12-25 reading.
+- The owner's terminal showed adapter voltage 14.3 V, engine RPM 965 / 973 and **28.6%**. The owner confirmed it against the dash, and one reading was sent on `passport/fuel`.
+- **The run then ended before a second reading** with `[Errno 110] Connection timed out`: the Bluetooth link stopped responding. The third run below points to an adapter idle dropout.
+- The bridge now sends nothing during a dropout, reconnects at the next interval and takes a new reading, stopping after five consecutive failures.
+- A second run read 14.3 V, RPM 839 / 845 and 28.6%, sent one confirmed reading and was stopped by the owner. No dropout was shown, but it did not include a second reading.
+- The owner confirmed the live card changed to **Unavailable** after stopping the script with Ctrl+C. The transition time was not measured.
+- A third run sent **five consecutive live readings of 28.6%**. The Bluetooth link dropped with `[Errno 110]` after every reading and recovered on every subsequent attempt, which verifies reconnection with the vehicle. The pattern points to the adapter dropping idle links. Each dropout skipped a turn, so readings were about 60 seconds apart (estimated from the interval; the terminal has no timestamps). The owner saw a steady 28.6% on the card, then **Unavailable** after Ctrl+C.
+- The bridge now connects, reads and disconnects for each update, counting connection time as part of the 30 seconds. All 19 offline tests and compilation passed.
+
+## 3D Passport fuel card running in Home Assistant
 - The [dark showroom card](../README.md#3d-passport-fuel-card) combines a rotatable, stylized Platinum White Pearl 2023 EX-L with the `sensor.passport_simulated_fuel` gauge. [Screenshot](images/passport-fuel-card.png) · [Offline preview](../home-assistant/passport-card/preview.html) · [Card YAML](../home-assistant/passport-card/card.example.yaml).
 - Verified in a local Chromium preview with example states: dragging, keyboard rotation, reset, the sensor details event, 0%, 62%, 100%, the 15% amber threshold and unavailable handling. Checked widths from 270 to 720 pixels. The preview loaded only the HTML and the card script.
 - These checks were repeated after the final model revision (side-profile opening view, see-through glass, roof rails and new wheels). Eight angles around the vehicle rendered cleanly with WebGL and with the Canvas fallback, with no console errors. The screenshot shows this version.
 - **Installed in Home Assistant on 2026-12-26.** The file served at `/local/passport-card.js` matched the project copy by SHA-256. With the simulator running, the owner's dashboard showed the card at **62%**, labelled **Simulated**, with the model rotated from its opening view. After simulated updates stopped, the owner confirmed the card changed to **Unavailable**. The exact transition time was not measured.
-- The model is illustrative; only the gauge uses sensor data. No live vehicle data has been shown on the card. The dashboard result below is for the built-in gauge.
+- The model is illustrative; only the gauge uses sensor data. Live data was first shown on 2026-12-26, as recorded above. The dashboard result below is for the built-in gauge.
+
+## Live fuel test prepared (2026-12-26)
+- `bash live-fuel.sh --check` reached the Home Assistant broker and registered **Passport Fuel**. A fresh subscriber received the matching retained configuration at `homeassistant/sensor/passport_pilot_fuel/config` and found no retained readings under `passport/#`.
+- `live-fuel.sh` shows one reading and requires confirmation against the dash before anything is sent. Replaying the recorded 2026-12-25 adapter replies with a stand-in MQTT client gave 28.6%: declining sent nothing, and accepting produced non-retained QoS 1 messages for `passport/fuel`. All 16 offline tests and compilation passed.
+- The owner ran the same check from a Bazzite terminal, which enters `pilot`. The broker acknowledged the configuration and the script reported ready.
+- No vehicle was contacted during preparation. The later live result is recorded above.
 
 ## Home Assistant dashboard displayed 62% simulated fuel
 - MQTT discovery registered **Passport Simulated Fuel**. A fresh subscriber verified that Mosquitto retained the configuration at `homeassistant/sensor/passport_pilot_sim_fuel/config`. The owner confirmed the entity displayed **62%** in Home Assistant.
@@ -26,7 +47,7 @@
 - The one-shot Bluetooth bridge matched the recorded replies in an offline replay inside `pilot`. The private logs and verified address are under ignored `local/`.
 - **Idle RPM fix:** the owner reported `unknown` with the engine running. A short read-only idle check returned two valid RPM replies each time; three of four pairs differed by 1–4 RPM. The bridge now displays distinct readings side by side. All four samples passed an offline CLI replay in `pilot`, along with zero and missing-data cases. Seven unit tests and compilation passed. The owner confirmed the updated script is working.
 - **Repeat:** from a Bazzite terminal in this folder, `bash read-fuel.sh` enters `pilot` and takes one live reading. See [setup and shutdown](../README.md#read-the-passport-once-with-the-paired-panlong).
-- No actual vehicle data has been published to MQTT or confirmed in Home Assistant.
+- At this point, no actual vehicle data had been published to MQTT or confirmed in Home Assistant.
 
 ## 2026-12-22: simulated MQTT delivery verified locally
 - Inspected `~/Projects/passport`: it contains the original `ble_scan.py`, `ble_connect.py` and `.venv`. The bridge runs from this separate project folder.
@@ -48,8 +69,8 @@
 Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommendation was green OBDLink LX Bluetooth, model 427201, Amazon ASIN B00H9S71LW (https://www.amazon.com/dp/B00H9S71LW). Its documented Classic SPP/ELM-compatible interface is promising; exact Bazzite/Distrobox/Honda/Python-OBD combination and PID support are untested. No purchase confirmed. No reliable non-clone under $20 was established. Wired OBDLink SX USB or vLinker FS USB are alternatives if Bluetooth is not required. Generic cheap FORScan USB adapters were considered but not proven non-clones.
 
 ## Next steps
-1. At the next owner-approved, parked outdoor test, check the live fuel reading against the dash, then verify one real reading on `passport/fuel` through Home Assistant's listener.
-2. Configure a separate live fuel sensor and confirm real updates at the 30-second interval in Home Assistant before marking Phase 1 complete.
+1. Compare the live card with the dash after driving or refuelling, to check a changing level.
+2. Start Phase 2 of the [original roadmap](original-roadmap.md): install Android Studio and run a Hello World app on the owner's phone (task 2.1).
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.
