@@ -169,8 +169,8 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - AGENTS.md — project rules and instructions for OpenCode
 - docs/original-roadmap.md — original user plan, unchanged
 - docs/current-status.md — detailed testing history and resume point
-- esp32/ — program for the ESP32 that will replace the laptop (desk test, simulated readings only)
-- load-esp32.sh — builds that program and loads it onto the board over USB
+- esp32/ — programs for the ESP32 that will replace the laptop: a desk test (simulated) and a car test (real readings, shown on the laptop only)
+- load-esp32.sh — `desk` or `car` loads that program onto the board over USB; `watch` shows its messages
 - docs/in-car-hardware.md — ESP32 and Raspberry Pi compared, to replace the laptop
 - docs/03-app-architecture.md — how the app, Home Assistant and the car fit together
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test

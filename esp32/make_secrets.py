@@ -2,14 +2,16 @@
 
 load-esp32.sh runs this for you. It asks for your Wi-Fi name and password the first time, saves
 them in .env next to your MQTT login, and copies all of them into esp32/src/secrets.h.
-Git ignores both files, so they stay on this laptop.
+It also adds the Panlong's Bluetooth address, which was saved when the laptop first read the car.
+Git ignores these files, so they stay on this laptop.
 
-To enter different Wi-Fi details: bash load-esp32.sh --wifi
+To enter different Wi-Fi details: bash load-esp32.sh desk --wifi
 """
 from getpass import getpass
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import sys
 
@@ -43,11 +45,25 @@ def ask_wifi():
     return name, password
 
 
+def panlong_address(needed):
+    """Find the adapter's address, in the same places live-fuel.sh looks."""
+    saved = PROJECT / "local/obd-address"
+    address = os.getenv("OBD_BLUETOOTH_ADDRESS") or (
+        saved.read_text(encoding="utf-8").strip() if saved.exists() else "")
+    if re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", address):
+        return address
+    if needed:
+        raise SystemExit("The Panlong's address wasn't found in local/obd-address.")
+    return ""
+
+
 def main():
     # load-esp32.sh has already read .env, so its settings are available here.
     name, password = os.getenv("WIFI_NAME"), os.getenv("WIFI_PASSWORD")
     if not name or not password or "--wifi" in sys.argv[1:]:
         name, password = ask_wifi()
+
+    address = panlong_address(needed="car" in sys.argv[1:])
 
     # json.dumps adds the quotes and protects special characters in a way C++ also understands.
     def text(value):
@@ -62,6 +78,7 @@ def main():
 #define MQTT_PORT {int(os.getenv("MQTT_PORT", "1883"))}
 #define MQTT_USERNAME {text(os.getenv("MQTT_USERNAME", ""))}
 #define MQTT_PASSWORD {text(os.getenv("MQTT_PASSWORD", ""))}
+#define PANLONG_ADDRESS {text(address)}
 """)
 
 

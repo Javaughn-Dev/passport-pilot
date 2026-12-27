@@ -1,8 +1,16 @@
 # Project status
 
-## Current checkpoint: ESP32 desk test works (2026-12-26)
+## Current checkpoint: ESP32 car test program is ready for the car (2026-12-26)
+- [`esp32/src/car_test.cpp`](../esp32/src/car_test.cpp) reads fuel and engine speed through the Panlong every 30 seconds and shows them over USB. It has no Wi-Fi or MQTT code, so it can't send readings anywhere. It can only ask the same six read-only questions as the Python bridge.
+- It builds. The code that decodes the car's answers matches the Python bridge on 16 sample replies, including missing, cut-off and conflicting ones. All 25 tests passed. That check is skipped where no `g++` compiler is installed, which includes `pilot`.
+- **Bluetooth rehearsal passed.** The laptop stood in for the Panlong and played back the replies recorded on 2026-12-25, plus made-up variations. The ESP32 connected eight times out of eight. It showed 28.6% and Off, then Running with two engine speeds. No fuel data, ignition off, a dropped link and a silent adapter all counted as failed readings, and it recovered afterwards. Only the six allowed questions were received.
+- The laptop had to be visible and accept pairing for this. It required pairing both ways, so connecting without pairing is untested. The laptop's settings were restored and the pairing removed.
+- `load-esp32.sh` now retries, because one load failed partway. The version with the real Panlong address is on the board.
+- **Not yet verified:** the real Panlong and car. The Panlong may pair differently from the laptop.
+
+## ESP32 desk test works (2026-12-26)
 - The owner's board is an original **ESP32-D0WD-V3** (revision 3.1) with 4 MB of storage, read over USB. It has the Bluetooth Classic hardware the Panlong needs. Talking to the Panlong is untested.
-- `bash load-esp32.sh` builds and loads [`esp32/src/main.cpp`](../esp32/src/main.cpp). This version only sends simulated readings: fuel 55% and a pretend engine that the BOOT button switches. It never contacts the car.
+- `bash load-esp32.sh desk` builds and loads [`esp32/src/desk_test.cpp`](../esp32/src/desk_test.cpp). This version only sends simulated readings: fuel 55% and a pretend engine that the BOOT button switches. It never contacts the car.
 - Loading succeeded three times out of three at 115200 baud. The program started and reported a failed connection correctly when given made-up Wi-Fi details.
 - The USB link was unreliable at times: two chip checks and one connection attempt failed, and one message log was scrambled. Later starts were clean.
 - With the real Wi-Fi details, the owner confirmed that the simulated data came through and that the button worked.

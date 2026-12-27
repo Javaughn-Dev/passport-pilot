@@ -1,7 +1,7 @@
 /*
- * main.cpp: the program that runs on the ESP32.
+ * desk_test.cpp: checks that the ESP32 can reach Home Assistant.
  *
- * THIS VERSION IS A DESK TEST. It never contacts the car. Every 30 seconds it sends made-up
+ * This program never contacts the car. Every 30 seconds it sends made-up
  * readings to Home Assistant over Wi-Fi, using only the "simulated" topics.
  *
  * Pressing the board's BOOT button (marked IO0) switches the pretend engine on or off.
@@ -10,7 +10,7 @@
  *   setup()  runs once, when the board gets power
  *   loop()   runs over and over until the power goes off
  *
- * To load it onto the board, run this from the project folder: bash load-esp32.sh
+ * To load it onto the board, run this from the project folder: bash load-esp32.sh desk
  */
 #include <Arduino.h>
 #include <MQTT.h>
@@ -19,7 +19,7 @@
 // Your Wi-Fi and MQTT logins. load-esp32.sh creates this private file. It never goes to GitHub.
 #include "secrets.h"
 
-// ---- SAFE TO CHANGE: save, then run load-esp32.sh again ----
+// ---- SAFE TO CHANGE: save, then run bash load-esp32.sh desk again ----
 
 // The pretend fuel level. The laptop simulator uses 62, so 55 shows this came from the ESP32.
 const float SIMULATED_FUEL = 55.0;
