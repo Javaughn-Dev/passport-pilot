@@ -25,7 +25,7 @@ Every arrow carries information **away** from the car. The bridge does send the 
 | Adapter voltage | `ATRV` (answered by the adapter) | Not sent | None | No, laptop terminal only |
 | Doors, locks, windows, lights | Not available so far | None | None | No |
 
-The 3D Passport is a picture. It does not reflect the real car's doors, locks or lights.
+The 3D Passport is a picture that reacts to the engine status only. It does not reflect the real car's doors, locks or lights.
 
 ## What happens when something stops
 
@@ -48,6 +48,7 @@ The app must never show an old reading as if it were current.
 | `ui/FuelScreen.kt` | The main page. Asks for new readings and shows them |
 | `ui/FuelGauge.kt` | Draws the segmented gauge |
 | `ui/CarView.kt` | Shows the 3D Passport, using the same model as the dashboard card |
+| `assets/engine-effects.js` | Makes the 3D Passport tremble, sit still or go dim to match the engine reading |
 | `data/HomeAssistant.kt` | Asks Home Assistant for readings and checks the answers |
 | `data/ConnectionStore.kt` | Saves the address, and the token in encrypted form |
 | `LocalNetworkPermission.kt` | Handles Android 17's permission to reach the home network |

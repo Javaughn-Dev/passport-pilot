@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -210,11 +211,20 @@ private fun PassportCard(source: DataSource, status: PassportStatus?) {
                 ),
             ) {
                 CardHeader(source)
-                CarView(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(256.dp), // SAFE TO CHANGE: how tall the car area is.
-                )
+                // A Box stacks things on top of each other: the car, then the "?" badge.
+                Box {
+                    CarView(
+                        engine = status?.engine, // Makes the car tremble, sit still or go dim.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(256.dp), // SAFE TO CHANGE: how tall the car area is.
+                    )
+                    when (status?.engine) {
+                        EngineReading.NoCurrentReading, is EngineReading.Problem ->
+                            UnknownBadge(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
+                        else -> {} // We know, or are still checking, so there's no badge.
+                    }
+                }
             }
             HorizontalDivider(color = CardOutline)
             // "status?.fuel" means: the fuel reading, or null while we're still checking.
@@ -223,6 +233,24 @@ private fun PassportCard(source: DataSource, status: PassportStatus?) {
             EngineSection(source, status)
         }
     }
+}
+
+/**
+ * The honesty rule: when the car hasn't told us something, say so instead of guessing.
+ * This badge sits over the dimmed car while the engine status is unknown.
+ */
+@Composable
+private fun UnknownBadge(modifier: Modifier = Modifier) {
+    Text(
+        "?  Engine status unknown", // SAFE TO CHANGE: the words in quotes.
+        color = MaterialTheme.colorScheme.onSurface,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = modifier
+            .background(CardBackground.copy(alpha = 0.85f), CircleShape)
+            .border(1.dp, CardOutline, CircleShape)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    )
 }
 
 /** The badge, the car's name, and the label saying where the readings come from. */

@@ -4,7 +4,7 @@
 
     The car itself comes from home-assistant/passport-card/passport-card.js, the same file your
     Home Assistant dashboard uses. This page hides that card's title and fuel gauge, because the
-    app draws its own. ui/CarView.kt places this page on the screen.
+    app draws its own. engine-effects.js adds the trembling and exhaust. ui/CarView.kt places this page on the screen.
 -->
 <html lang="en">
 <head>
@@ -32,5 +32,6 @@
     `;
     document.querySelector("passport-fuel-card").shadowRoot.append(extra);
   </script>
+  <script src="engine-effects.js"></script>
 </body>
 </html>

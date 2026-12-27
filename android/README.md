@@ -18,6 +18,7 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 | The size of the car area | Search for `CarView(` in `FuelScreen.kt` |
 | When the gauge turns amber, or how often it checks | Near the top of `FuelScreen.kt` |
 | The names on the two source buttons | `java/com/passportpilot/app/data/HomeAssistant.kt` |
+| The car's trembling and exhaust | Near the top of `assets/engine-effects.js` |
 | The setup page | `java/com/passportpilot/app/ui/SetupScreen.kt` |
 | The app's name on the phone | `res/values/strings.xml` |
 

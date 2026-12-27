@@ -1,5 +1,12 @@
 # Project status
 
+## Current checkpoint: the 3D car reacts to the engine (2026-12-26)
+- First part of Phase 3 (the engine part of task 3.7, and a start on the honesty rule in 3.8). **Running** makes the car tremble with exhaust at both tailpipes, **Off** keeps it still, and an unknown status dims it under a "? Engine status unknown" badge. While checking, it is dimmed without the badge.
+- The effects are illustrations of the engine reading, not measurements. They are in `android/app/src/main/assets/engine-effects.js`. The shared `passport-card.js` now only reports where the car was drawn, so the Home Assistant card looks the same and does not need uploading again.
+- Checked on an Android 17 emulator with a pretend Home Assistant: running from four angles, off, unknown, recovery to running, and Android's remove-animations setting. No crashes. All app tests passed, including a new one for the honesty rule.
+- Installed on the owner's phone, and the owner approved it for commit without giving detailed test results.
+- **Not yet verified:** battery use, and the slower drawing method used when WebGL is unavailable.
+
 ## Phase 2 checkpoint reached: live car data in the owner's app (2026-12-26)
 - The owner tested the redesigned app in the car and confirmed that both live fuel and engine data came through on their phone. This meets the roadmap's Phase 2 checkpoint.
 - The report did not say whether both **Off** and **Running** were seen, or give the fuel value.

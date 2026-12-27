@@ -764,7 +764,7 @@
     return {
       draw(angle) {
         const {width,height}=gl.canvas;
-        const {scale,dx,dy,view:matrix}=camera(angle,width,height);
+        const shot=camera(angle,width,height), {scale,dx,dy,view:matrix}=shot;
         gl.uniformMatrix3fv(view,false,matrix);
         gl.uniform4f(frame,2*scale/width,2*scale/height,2*dx/width,2*dy/height);
         gl.viewport(0,0,width,height);
@@ -774,6 +774,7 @@
         gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
         gl.drawElements(gl.TRIANGLES,glassCount,gl.UNSIGNED_SHORT,(solidCount+6)*indices.BYTES_PER_ELEMENT);
         gl.disable(gl.BLEND);
+        return shot;
       },
       dispose() {
         gl.deleteBuffer(points);
@@ -797,7 +798,7 @@
       }
       image.data.fill(0);
       depth.fill(-Infinity);
-      const {view,dx,dy,scale}=camera(angle,width,height,p);
+      const shot=camera(angle,width,height,p), {view,dx,dy,scale}=shot;
       for (let i=0;i<p.length;i+=10) {
         const u=p[i], v=p[i+1], kind=vertices[i+9];
         p[i]=width/2+dx+scale*u;
@@ -871,6 +872,7 @@
         ctx.fillRect(-1,-1,2,2);
       }
       ctx.restore();
+      return shot;
     }
     return {draw,dispose() {}};
   }
@@ -1113,7 +1115,24 @@
         if (canvas.width!==w || canvas.height!==h) {
           canvas.width=w; canvas.height=h;
         }
-        this.renderer.draw(this.angle);
+        const shot = this.renderer.draw(this.angle);
+
+        // Tell the page where the car now is, so the Android app can place exhaust
+        // behind it. The Home Assistant dashboard ignores this message.
+        const {view,dx,dy} = shot, zoom = shot.scale/scale;
+        this.dispatchEvent(new CustomEvent("car-drawn", {detail:{
+          rearFacing: view[2] > 0,
+          pixelsPerMeter: zoom,
+          // Turns a point on the car (metres) into a point on the canvas (CSS pixels).
+          project: ([x,y,z]) => {
+            y -= .94;
+            const away = 1-(view[2]*x+view[5]*y+view[8]*z)/lens;
+            return [
+              canvas.clientWidth/2 + dx/scale + zoom*(view[0]*x+view[6]*z)/away,
+              canvas.clientHeight/2 - dy/scale - zoom*(view[1]*x+view[4]*y+view[7]*z)/away,
+            ];
+          },
+        }}));
       });
     }
 
