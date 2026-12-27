@@ -7,3 +7,7 @@ __pycache__/
 local/
 *.log
 .idea/
+
+# ESP32: private Wi-Fi and MQTT logins, and built files that contain them
+esp32/src/secrets.h*
+esp32/.pio/

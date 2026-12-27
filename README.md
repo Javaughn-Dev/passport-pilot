@@ -169,6 +169,9 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - AGENTS.md — project rules and instructions for OpenCode
 - docs/original-roadmap.md — original user plan, unchanged
 - docs/current-status.md — detailed testing history and resume point
+- esp32/ — program for the ESP32 that will replace the laptop (desk test, simulated readings only)
+- load-esp32.sh — builds that program and loads it onto the board over USB
+- docs/in-car-hardware.md — ESP32 and Raspberry Pi compared, to replace the laptop
 - docs/03-app-architecture.md — how the app, Home Assistant and the car fit together
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot

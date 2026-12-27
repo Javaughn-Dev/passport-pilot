@@ -1,6 +1,16 @@
 # Project status
 
-## Current checkpoint: the 3D car reacts to the engine (2026-12-26)
+## Current checkpoint: ESP32 desk test works (2026-12-26)
+- The owner's board is an original **ESP32-D0WD-V3** (revision 3.1) with 4 MB of storage, read over USB. It has the Bluetooth Classic hardware the Panlong needs. Talking to the Panlong is untested.
+- `bash load-esp32.sh` builds and loads [`esp32/src/main.cpp`](../esp32/src/main.cpp). This version only sends simulated readings: fuel 55% and a pretend engine that the BOOT button switches. It never contacts the car.
+- Loading succeeded three times out of three at 115200 baud. The program started and reported a failed connection correctly when given made-up Wi-Fi details.
+- The USB link was unreliable at times: two chip checks and one connection attempt failed, and one message log was scrambled. Later starts were clean.
+- With the real Wi-Fi details, the owner confirmed that the simulated data came through and that the button worked.
+- After the owner pressed Ctrl+C, readings continued. This is expected: Ctrl+C only stops the laptop showing messages. With no simulator running on the laptop, a separate subscriber received two fresh sets of 55.0 and ON, 30 seconds apart.
+- **Not yet verified:** readings becoming Unavailable after the board is unplugged, and long runs.
+- The owner plans a USA SIM card and wiring that switches off with the ignition. Location is not needed. The carrier is not chosen yet.
+
+## The 3D car reacts to the engine (2026-12-26)
 - First part of Phase 3 (the engine part of task 3.7, and a start on the honesty rule in 3.8). **Running** makes the car tremble with exhaust at both tailpipes, **Off** keeps it still, and an unknown status dims it under a "? Engine status unknown" badge. While checking, it is dimmed without the badge.
 - The effects are illustrations of the engine reading, not measurements. They are in `android/app/src/main/assets/engine-effects.js`. The shared `passport-card.js` now only reports where the car was drawn, so the Home Assistant card looks the same and does not need uploading again.
 - Checked on an Android 17 emulator with a pretend Home Assistant: running from four angles, off, unknown, recovery to running, and Android's remove-animations setting. No crashes. All app tests passed, including a new one for the honesty rule.
@@ -106,7 +116,7 @@ Owner prefers wireless, reputable non-clone, cheap if possible. Latest recommend
 ## Next steps
 1. Phase 3 of the [original roadmap](original-roadmap.md): agree with the owner which parts of the 3D car to build next. A rotating model is already in the app.
 2. Compare the app with the dash after driving or refuelling, to check a changing fuel level.
-3. Decide on permanent hardware to replace the laptop, so readings arrive without running a script.
+3. Replace the laptop. The owner has an ESP32 and a Raspberry Pi 4. The [comparison](in-car-hardware.md) recommends trying the ESP32 first, starting on the desk. Neither has been tested yet.
 
 ## Roadmap notes
 Original roadmap is preserved in original-roadmap.md. Generic OBD-II is not a guarantee of door, lock, window or tire data. Phase 2 can display unknown values until validated. A permanent ESP32 needs automotive-rated regulated power, standby current management and secure network access. Remote connectivity away from Wi-Fi requires an intentional network design; do not expose unauthenticated MQTT or Home Assistant to the internet.
