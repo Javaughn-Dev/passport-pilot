@@ -2,15 +2,16 @@
 # Put a program on the ESP32 over USB, then show its messages.
 #   bash load-esp32.sh desk    pretend readings to Home Assistant over Wi-Fi, no car needed
 #   bash load-esp32.sh car     real readings through the Panlong, shown on this laptop only
+#   bash load-esp32.sh live    real readings to Home Assistant over Wi-Fi
 #   bash load-esp32.sh watch   only show the messages, without loading anything
-# To enter different Wi-Fi details: bash load-esp32.sh desk --wifi
+# To enter different Wi-Fi details, add --wifi: bash load-esp32.sh live --wifi
 # Ctrl+C stops the messages. The board keeps running until you unplug it.
 set -eu
 cd -- "$(dirname -- "$0")"
 program="${1:-}"
 case "$program ${2:-}" in
-    "desk " | "desk --wifi" | "car " | "watch ") ;;
-    *) echo "Usage: bash load-esp32.sh desk|car|watch   (or: desk --wifi)" >&2; exit 2 ;;
+    "desk " | "desk --wifi" | "car " | "live " | "live --wifi" | "watch ") ;;
+    *) echo "Usage: bash load-esp32.sh desk|car|live|watch   (or: desk --wifi, live --wifi)" >&2; exit 2 ;;
 esac
 if [[ -z "${CONTAINER_ID:-}" ]]; then
     exec distrobox enter pilot -- bash ./load-esp32.sh "$@"

@@ -1,6 +1,25 @@
 # Project status
 
-## Current checkpoint: new 3D Passport model (2026-12-27)
+## Current checkpoint: the ESP32 sends real readings to Home Assistant (2026-12-27, about 22:35)
+- **Verified at the car:** `passport.cpp` read the Passport through the Panlong and the broker confirmed fuel 23.5% and engine OFF. After the engine started, a separate listener on the broker received fuel 23.1% and engine ON twice, 30 seconds apart. The laptop only powered the board.
+- Reading 20 showed 3 sent and 17 failed. At least the first 5 failures were indoors, away from the car. At least one (reading 19) was a Bluetooth connection failure at the car, cause unknown.
+- The owner confirmed that the app showed the correct data and that the engine start worked.
+- By reading 27: 8 sent, 19 failed. Of readings 21 to 27, 5 were sent and 2 failed, around the time the engine was started. Readings with the engine running took about 9 seconds each. Free memory stayed at 105 KB.
+- **Not yet verified:** reliability over a longer run, running without the laptop, and recovery after the car has been off overnight.
+
+## The ESP32 reads the real car (2026-12-27)
+- At the car, the ESP32 read the Passport through the real Panlong with `car_test.cpp`. The laptop only powered it and showed its messages. It connected both with and without pairing.
+- Engine off: fuel 24.7%, adapter 11.7V. Engine running (readings 18 to 21): fuel 24.7%, engine Running at 776 to 815 RPM, adapter 14.2 to 14.3V. Each reading took under 4 seconds.
+- Readings 16 and 17 failed as the owner started the engine: first no connection, then an unexpected adapter identity, which the program rejected. It recovered by itself on reading 18. A voltage dip restarting the Panlong is the likely cause, but this is not proven.
+- Total at the last screenshot: 12 good, 9 failed. The cause of the first 7 failures is not known yet.
+- The owner confirmed that 24.7% matched the dash. The ignition was already on during the first 7 failures, so those are unexplained.
+- `passport.cpp` (`bash load-esp32.sh live`) combines this with Wi-Fi and MQTT. It shares `panlong.h` and `home_assistant.h` with the two test programs. Bluetooth reads first with Wi-Fi off, then Wi-Fi comes on to send.
+- **Home rehearsal (simulated):** the laptop stood in for the Panlong and the board sent to `passport/rehearsal/...` topics. Of 18 readings, 10 were sent and confirmed by the broker, 3 were deliberate faults that correctly sent nothing, and 5 were Bluetooth connection failures. Missing fuel and disagreeing engine speeds arrived as `unknown`.
+- The laptop was showing pairing pop-ups during the rehearsal, which probably caused those 5 failures. This is not proven, and neither is whether taking turns with Wi-Fi improves reliability.
+- The home Wi-Fi was too weak at the car, so the owner added a router closer to it.
+- `panlong.h` asks for the adapter's identity a second time if the first answer is garbled.
+
+## New 3D Passport model (2026-12-27)
 - The owner supplied a more detailed model from their separate `3DModel-Passport` project. It replaces the old hand-coded shape in both the app and the Home Assistant card. The owner asked for the app's look to stay the same, so only the car changes.
 - `passport.glb` is the model and `passport-three.js` the three.js r188 library that draws it. The model has separate doors, hood, liftgate, windows and lights, but they stay closed and off because the car does not report them.
 - Checked on an Android 17 emulator with a pretend Home Assistant: turning by drag and buttons, reset, running with exhaust at the new tailpipes, off, unknown, and returning to the app. No crashes. The card was checked in Brave with 62% and Unavailable, and after being removed and re-added 20 times. All app tests passed.

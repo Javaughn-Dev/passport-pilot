@@ -49,6 +49,16 @@ Added after the owner asked to keep the device connected everywhere and wire it 
 
 Always-on power with a low-voltage cutoff is only worth adding if there is something to report while parked, such as location or battery voltage.
 
+## Update 2026-12-27: stay connected while parked
+
+The owner will use a T-Mobile SIM, has WireGuard on their OPNsense router, and wants the device to stay online with the car off. Later goals are remote start and the state of windows, tailgate and lights. This **replaces** the ignition-switched wiring and hosted broker ideas above. Nothing here has been bought, built or tested.
+
+- **Data path:** the device connects home through WireGuard, limited to the MQTT broker. No hosted broker is needed. To be tested first over a phone hotspot.
+- **Power:** always-on fused power, an automotive converter with low-voltage cutoff, and a device that sleeps between check-ins. The goal is an average below about 20 mA at 12 V (0.5 Ah a day), including the Panlong. This must be measured.
+- **Don't keep asking a parked car questions.** Diagnostic requests may keep its computers awake and drain the battery.
+- **Body status** is not available from the Panlong readings used now. Purpose-built remote start modules often report doors, tailgate and lock state. Windows and lights are unconfirmed for this car.
+- **Control stays in Phase 5:** a professionally installed remote start module does the starting, with its own safety checks. The ESP32 only asks the module, and never sends messages onto the car's network.
+
 ## Away from home
 
 With Wi-Fi only, before a SIM card is added, the ESP32 sends readings over the home network, so updates stop when the car drives out of range and resume when it returns. The parking spot needs a usable Wi-Fi signal.

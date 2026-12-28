@@ -63,7 +63,7 @@ def main():
     if not name or not password or "--wifi" in sys.argv[1:]:
         name, password = ask_wifi()
 
-    address = panlong_address(needed="car" in sys.argv[1:])
+    address = panlong_address(needed=sys.argv[1:2] in (["car"], ["live"]))
 
     # json.dumps adds the quotes and protects special characters in a way C++ also understands.
     def text(value):

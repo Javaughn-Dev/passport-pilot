@@ -12,12 +12,7 @@
  *
  * To load it onto the board, run this from the project folder: bash load-esp32.sh desk
  */
-#include <Arduino.h>
-#include <MQTT.h>
-#include <WiFi.h>
-
-// Your Wi-Fi and MQTT logins. load-esp32.sh creates this private file. It never goes to GitHub.
-#include "secrets.h"
+#include "home_assistant.h"
 
 // ---- SAFE TO CHANGE: save, then run bash load-esp32.sh desk again ----
 
@@ -34,64 +29,18 @@ const unsigned long SEND_EVERY = 30000;
 const char FUEL_TOPIC[] = "passport/sim/fuel";
 const char ENGINE_TOPIC[] = "passport/sim/engine";
 
-const int BOOT_BUTTON = 0;                 // The BOOT button is wired to pin 0.
-const unsigned long WIFI_TIMEOUT = 20000;  // Give up on Wi-Fi after 20 seconds, then try again.
-
-WiFiClient network;  // The connection to your home network.
-MQTTClient mqtt;     // The connection to Home Assistant's "mail room".
+const int BOOT_BUTTON = 0;  // The BOOT button is wired to pin 0.
 
 bool engineRunning = true;     // The pretend engine starts as running.
 bool buttonWasDown = false;
 bool sendNow = true;           // Send the first reading straight away.
 unsigned long lastAttempt = 0; // When we last tried to send, in milliseconds since power-on.
 
-/** Joins the Wi-Fi if needed. Returns true once connected. */
-bool connectWifi() {
-  if (WiFi.status() == WL_CONNECTED) return true;
-
-  Serial.println("Joining Wi-Fi...");
-  WiFi.disconnect();
-  WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
-  unsigned long started = millis();
-  while (WiFi.status() != WL_CONNECTED) {
-    if (millis() - started > WIFI_TIMEOUT) {
-      Serial.println("Wi-Fi failed. Check the name and password, and that it is 2.4 GHz.");
-      return false;
-    }
-    delay(250);
-  }
-  Serial.println("Wi-Fi connected.");
-  return true;
-}
-
-/** Logs in to the MQTT broker if needed. Returns true once connected. */
-bool connectMqtt() {
-  if (mqtt.connected()) return true;
-
-  Serial.println("Connecting to Home Assistant's MQTT broker...");
-  if (mqtt.connect("passport-esp32", MQTT_USERNAME, MQTT_PASSWORD)) {
-    Serial.println("MQTT connected.");
-    return true;
-  }
-  // Return code 4 or 5 means the broker refused the login. 0 means it couldn't be reached.
-  Serial.printf("MQTT failed (error %d, return code %d).\n", mqtt.lastError(), mqtt.returnCode());
-  return false;
-}
-
-/** Sends one message. Returns true only if the broker confirms that it arrived. */
-bool send(const char *topic, const String &value) {
-  // false = "don't keep a copy", so an old reading can't reappear later.
-  // 1     = "ask the broker to confirm".
-  bool confirmed = mqtt.publish(topic, value, false, 1);
-  Serial.printf("SIMULATED %s: %s (%s)\n", topic, value.c_str(), confirmed ? "sent" : "NOT CONFIRMED");
-  return confirmed;
-}
-
 /** Sends both pretend readings. If anything fails, nothing is saved up to be sent late. */
 void sendReadings() {
   if (!connectWifi() || !connectMqtt()) return;
-  if (!send(FUEL_TOPIC, String(SIMULATED_FUEL, 1)) ||
-      !send(ENGINE_TOPIC, engineRunning ? "ON" : "OFF")) {
+  if (!send("SIMULATED", FUEL_TOPIC, String(SIMULATED_FUEL, 1)) ||
+      !send("SIMULATED", ENGINE_TOPIC, engineRunning ? "ON" : "OFF")) {
     mqtt.disconnect();  // Start with a fresh connection next time.
   }
 }
@@ -112,10 +61,7 @@ void setup() {
   Serial.println("\nPassport Pilot ESP32: DESK TEST, simulated readings only");
 
   pinMode(BOOT_BUTTON, INPUT_PULLUP);
-  WiFi.persistent(false);  // Don't store a second copy of the Wi-Fi login on the board.
-  WiFi.mode(WIFI_STA);     // Join a network, rather than create one.
-  mqtt.begin(MQTT_HOST, MQTT_PORT, network);
-  mqtt.setTimeout(5000);   // Wait up to 5 seconds for each answer from the broker.
+  startNetwork();
 }
 
 void loop() {
