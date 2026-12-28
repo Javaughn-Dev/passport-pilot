@@ -1,8 +1,9 @@
 /*
  * HomeAssistant.kt: asks Home Assistant for the fuel level and engine status.
+ * Doors.kt uses it to ask about the doors and lock.
  *
  * THE BIG PICTURE
- *   Passport -> laptop -> Home Assistant -> (this file) -> your phone screen
+ *   Passport -> ESP32 -> Home Assistant -> (this file) -> your phone screen
  *
  * This file only READS. Nothing in it can control the car or change Home Assistant.
  *
@@ -38,18 +39,21 @@ import org.json.JSONObject
 enum class DataSource(
     val fuelEntityId: String,
     val engineEntityId: String,
+    val bodyEntityStart: String, // The door and lock names start with this. Doors.kt adds the rest.
     val buttonLabel: String,
     val badge: String,
 ) {
     LIVE(
         fuelEntityId = "sensor.passport_fuel",
         engineEntityId = "binary_sensor.passport_engine",
+        bodyEntityStart = "binary_sensor.passport_",
         buttonLabel = "My Passport",
         badge = "Sensor",
     ),
     SIMULATED(
         fuelEntityId = "sensor.passport_simulated_fuel",
         engineEntityId = "binary_sensor.passport_simulated_engine",
+        bodyEntityStart = "binary_sensor.passport_simulated_",
         buttonLabel = "Simulated",
         badge = "Simulated",
     ),
@@ -85,10 +89,14 @@ sealed interface EngineReading {
 }
 
 /** One complete set of readings, taken at the same time. */
-data class PassportStatus(val fuel: FuelReading, val engine: EngineReading)
+data class PassportStatus(
+    val fuel: FuelReading,
+    val engine: EngineReading,
+    val body: BodyStatus = BodyStatus(), // Doors and lock. Starts as "nothing known".
+)
 
-/** What came back when we asked Home Assistant about one sensor. Only used inside this file. */
-private sealed interface Reply {
+/** What came back when we asked Home Assistant about one sensor. */
+internal sealed interface Reply {
     data class Answer(val json: String) : Reply
     data class Problem(val message: String) : Reply
 }
@@ -100,16 +108,17 @@ private const val NOT_HOME_ASSISTANT =
     "That address answered, but not like Home Assistant. Check the address."
 
 /**
- * Asks for the fuel level and the engine status.
+ * Asks for everything: fuel, engine, doors and lock.
  *
  * "suspend" means this can take a while, so it waits in the background and the screen never freezes.
  */
 suspend fun fetchStatus(connection: Connection, source: DataSource): PassportStatus = coroutineScope {
-    // "async" starts a question without waiting, so both are asked at once.
+    // "async" starts a question without waiting, so all are asked at once.
     // "await" then waits for each answer.
     val fuel = async { fetchFuel(connection, source) }
     val engine = async { fetchEngine(connection, source) }
-    PassportStatus(fuel.await(), engine.await())
+    val body = async { fetchBody(connection, source) }
+    PassportStatus(fuel.await(), engine.await(), body.await())
 }
 
 /** Asks for the fuel level only. */
@@ -135,7 +144,7 @@ suspend fun fetchEngine(connection: Connection, source: DataSource): EngineReadi
     }
 
 /** Sends one read-only question to Home Assistant about one sensor. */
-private suspend fun askHomeAssistant(connection: Connection, entityId: String): Reply =
+internal suspend fun askHomeAssistant(connection: Connection, entityId: String): Reply =
     // Dispatchers.IO is Android's background lane for slow work such as network requests.
     withContext(Dispatchers.IO) {
         // Example of the finished address: http://192.168.1.50/api/states/sensor.passport_fuel

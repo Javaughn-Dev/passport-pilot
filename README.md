@@ -182,6 +182,8 @@ Optional Bluetooth diagnostics: for BLE, export DBUS_SYSTEM_BUS_ADDRESS=unix:pat
 - docs/01-obd-data.md — verified live readings, fuel format and local MQTT test
 - read-fuel.sh — one-shot Panlong reading from Bazzite or pilot
 - live-fuel.sh — send dash-confirmed live readings to Home Assistant; `--check` tests the broker only
+- listen-doors.sh — at the car: listen for door and lock messages through the Panlong (shown and logged on the laptop only)
+- simulate-doors.sh — pretend doors and lock, to try the app and [notifications](home-assistant/lock-notifications.example.yaml) without a vehicle
 - simulate-fuel.sh — keep the simulated dashboard gauge updated without a vehicle
 - android/ — Passport Pilot Android app (Kotlin, Compose), with a [guide for non-coders](android/README.md)
 - bridge/ — fuel bridge, Bluetooth Classic support and optional adapter diagnostics

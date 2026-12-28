@@ -59,6 +59,7 @@ let nextFrame = null; // The drawing we've asked for but not had yet.
 let lastDrawn = 0;
 
 window.showEngine = showEngine; // Lets the app reach the function below.
+window.showDoors = doors => card.showDoors(doors); // Opens and closes the 3D doors.
 
 /** Called by the app whenever there's a reading. */
 function showEngine(state) {

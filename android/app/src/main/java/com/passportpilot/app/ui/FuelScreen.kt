@@ -1,5 +1,5 @@
 /*
- * FuelScreen.kt: the main page, showing the fuel level and engine status.
+ * FuelScreen.kt: the main page, showing the fuel level, engine, doors and lock.
  *
  * This is the best file to start with if you want to change how the app looks.
  * Look for "SAFE TO CHANGE" notes.
@@ -61,8 +61,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.passportpilot.app.PERMISSION_HELP
 import com.passportpilot.app.R
+import com.passportpilot.app.data.BodyStatus
 import com.passportpilot.app.data.Connection
 import com.passportpilot.app.data.DataSource
+import com.passportpilot.app.data.Door
 import com.passportpilot.app.data.EngineReading
 import com.passportpilot.app.data.FuelReading
 import com.passportpilot.app.data.PassportStatus
@@ -82,9 +84,9 @@ import com.passportpilot.app.ui.theme.WarningOrange
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-// SAFE TO CHANGE: how often the app checks Home Assistant, in milliseconds (10_000 = 10 seconds).
-// The car only sends every 30 seconds, so going faster than this doesn't help.
-private const val CHECK_EVERY_MILLISECONDS = 10_000L
+// SAFE TO CHANGE: how often the app checks Home Assistant, in milliseconds (3_000 = 3 seconds).
+// Short, so that a door moves on screen soon after the real one. It only checks while the app is open.
+private const val CHECK_EVERY_MILLISECONDS = 3_000L
 
 // SAFE TO CHANGE: at or below this percentage, the gauge turns amber.
 private const val LOW_FUEL_PERCENT = 15.0
@@ -215,6 +217,7 @@ private fun PassportCard(source: DataSource, status: PassportStatus?) {
                 Box {
                     CarView(
                         engine = status?.engine, // Makes the car tremble, sit still or go dim.
+                        body = status?.body, // Opens and closes the doors.
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(256.dp), // SAFE TO CHANGE: how tall the car area is.
@@ -231,6 +234,8 @@ private fun PassportCard(source: DataSource, status: PassportStatus?) {
             FuelSection(source, status?.fuel)
             HorizontalDivider(color = CardOutline)
             EngineSection(source, status)
+            HorizontalDivider(color = CardOutline)
+            BodySection(source, status?.body)
         }
     }
 }
@@ -380,7 +385,46 @@ private fun EngineSection(source: DataSource, status: PassportStatus?) {
     }
 }
 
-// ---- Small pieces shared by the fuel and engine sections ----
+/** The two lines for the doors and the lock. Amber means something is open or unlocked. */
+@Composable
+private fun BodySection(source: DataSource, body: BodyStatus?) {
+    val unknownColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val simulated = if (source == DataSource.SIMULATED) " (simulated)" else ""
+    val anyOpen = body?.openNames.orEmpty().isNotEmpty()
+
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column {
+            val color = when {
+                anyOpen -> WarningAmber
+                body?.allKnown == true -> MaterialTheme.colorScheme.onSurface
+                else -> unknownColor
+            }
+            InfoRow(icon = R.drawable.ic_door, iconColor = color, label = "Doors$simulated") {
+                StatusWord(body?.doorWord() ?: "Checking...", color)
+            }
+            // SAFE TO CHANGE: the words in quotes.
+            Explanation(
+                when {
+                    body == null -> null
+                    anyOpen && !body.allKnown ->
+                        body.openNames.joinToString(", ") + ". Some doors aren't reporting."
+                    body.openNames.size > 1 -> body.openNames.joinToString(", ")
+                    else -> null
+                },
+            )
+        }
+        val color = when (body?.locked) {
+            true -> Teal
+            false -> WarningAmber
+            null -> unknownColor
+        }
+        InfoRow(icon = R.drawable.ic_lock, iconColor = color, label = "Lock$simulated") {
+            StatusWord(body?.lockWord() ?: "Checking...", color)
+        }
+    }
+}
+
+// ---- Small pieces shared by the sections above ----
 
 /** One line with an icon and label on the left, and "value" on the right. */
 @Composable
@@ -428,14 +472,22 @@ private fun UnavailablePreview() =
 @Preview
 @Composable
 private fun SimulatedPreview() =
-    PreviewPage(DataSource.SIMULATED, FuelReading.Available(62.0), EngineReading.Off)
+    PreviewPage(
+        DataSource.SIMULATED, FuelReading.Available(62.0), EngineReading.Off,
+        BodyStatus(Door.entries.associateWith { it == Door.DRIVER }, locked = false),
+    )
 
 @Composable
-private fun PreviewPage(source: DataSource, fuel: FuelReading, engine: EngineReading) {
+private fun PreviewPage(
+    source: DataSource,
+    fuel: FuelReading,
+    engine: EngineReading,
+    body: BodyStatus = BodyStatus(),
+) {
     PassportPilotTheme {
         Surface {
             FuelPage(
-                source, PassportStatus(fuel, engine), isRefreshing = false,
+                source, PassportStatus(fuel, engine, body), isRefreshing = false,
                 onSourceChange = {}, onRefresh = {}, onEditConnection = {},
             )
         }

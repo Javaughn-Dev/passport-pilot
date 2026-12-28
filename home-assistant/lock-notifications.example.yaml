@@ -1,0 +1,37 @@
+# Tells your phone when the Passport is locked or unlocked.
+# Needs the official Home Assistant app on the phone, with notifications allowed.
+#
+# Settings > Automations & scenes > Create automation > Create new automation
+#   > three dots (top right) > Edit in YAML. Replace everything there with this file.
+# Then change "mobile_app_YOUR_PHONE" to your phone's own name (listed under Settings >
+# Developer tools > Actions if you type "notify"), and save.
+alias: Passport lock notifications
+description: Says when the Passport is locked or unlocked. It only tells you. It can't control the car.
+mode: queued
+triggers:
+  # For a lock sensor, Home Assistant uses "on" for UNLOCKED and "off" for locked.
+  # "from" is there so that "unavailable" turning back into "locked" doesn't send a message.
+  - trigger: state
+    entity_id:
+      - binary_sensor.passport_lock
+      - binary_sensor.passport_simulated_lock
+    from: "on"
+    to: "off"
+    id: locked
+  - trigger: state
+    entity_id:
+      - binary_sensor.passport_lock
+      - binary_sensor.passport_simulated_lock
+    from: "off"
+    to: "on"
+    id: unlocked
+actions:
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      title: "{{ 'Passport (simulated)' if 'simulated' in trigger.entity_id else 'Passport' }}"
+      message: "{{ 'Your doors are locked.' if trigger.id == 'locked' else 'Your doors are UNLOCKED.' }}"
+      data:
+        tag: "{{ trigger.entity_id }}"          # A new message replaces the old one.
+        clickAction: app://com.passportpilot.app  # Tapping it opens Passport Pilot.
+        ttl: 0                                  # These two ask Android to deliver it straight away.
+        priority: high

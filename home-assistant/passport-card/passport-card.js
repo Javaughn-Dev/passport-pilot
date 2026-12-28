@@ -21,6 +21,14 @@ const START_ANGLE = 52;   // Which side you see first, in degrees. 0 = front, 90
 const CAMERA_HEIGHT = 11; // How far the camera looks down, in degrees. 0 = level with the car.
 const CAR_SIZE = 1;       // 1.1 is 10% bigger. Too big, and the ends get cut off.
 const BRIGHTNESS = 0.95;  // 1.1 is a little brighter.
+const DOOR_SECONDS = 0.8; // How long a door takes to swing open or closed.
+const TAILGATE_SECONDS = 1.6;
+const TURN_SECONDS = 0.9; // How long the car takes to turn towards a door that opens.
+// Where to look when each door opens, in degrees, measured like START_ANGLE.
+// 0 = front, 90 = driver's side, 180 = back, 270 = passenger's side.
+const DOOR_ANGLES = {
+  driver_door:110, passenger_door:250, rear_left_door:115, rear_right_door:245, tailgate:165,
+};
 
 // ---- Change these only with help ----
 const MODEL = new URL("./passport.glb", import.meta.url).href;
@@ -29,6 +37,11 @@ const SIM = "sensor.passport_simulated_fuel";
 const TAU = Math.PI * 2; // A full circle, in radians (the unit used for angles below).
 const RADIANS = Math.PI / 180;
 const LENS = 26 * RADIANS; // How wide the camera sees.
+// Our name for each door, and what that part is called inside the 3D model.
+const DOORS = {
+  driver_door:"DoorFL", passenger_door:"DoorFR", rear_left_door:"DoorRL", rear_right_door:"DoorRR",
+  tailgate:"Liftgate",
+};
 
 // ---- Drawing the car ----
 // In the model, 1 unit is 1 metre. X points to the driver's side, Y up, and Z to the front.
@@ -107,7 +120,28 @@ class CarViewer {
 
   async load() {
     const model = await loadModel();
-    if (!this.disposed) this.scene.add(model.clone());
+    if (this.disposed) return;
+    const car = model.clone();
+    this.scene.add(car);
+    // Find each door. "open" goes from 0 (closed) to 1 (fully open).
+    this.doors = Object.entries(DOORS).map(([name, part]) => (
+      {name, part:car.getObjectByName(part), open:0}
+    )).filter(door => door.part);
+  }
+
+  /** Moves each door a little towards where it should be. Returns true while any is still moving. */
+  moveDoors(wanted, seconds) {
+    let moving = false;
+    for (const door of this.doors) {
+      const target = wanted[door.name] === true ? 1 : 0; // Only a clear "open" opens a door.
+      const step = seconds / (door.name === "tailgate" ? TAILGATE_SECONDS : DOOR_SECONDS);
+      door.open = target > door.open ? min(target, door.open + step) : max(target, door.open - step);
+      if (door.open !== target) moving = true;
+      // The model file says which way each part turns, and how far. The cosine starts and stops it gently.
+      const {axis, angle} = door.part.userData;
+      door.part.quaternion.setFromAxisAngle(new Vector3(...axis), angle*(1-cos(Math.PI*door.open))/2);
+    }
+    return moving;
   }
 
   /** Draws one picture from this angle, and returns helpers for placing things on top of it. */
@@ -310,6 +344,7 @@ class PassportFuelCard extends HTMLElement {
     const stage = this.stage = root.querySelector(".stage");
     this.message = root.querySelector(".load");
     this.angle = startAngle;
+    this.doors = {}; // Nothing is known to be open yet.
     this.fuel = root.querySelector(".fuel");
     this.fuel.onclick = () => this.dispatchEvent(new CustomEvent("hass-more-info", {
       detail:{entityId:this.entity}, bubbles:true, composed:true,
@@ -372,14 +407,34 @@ class PassportFuelCard extends HTMLElement {
 
   /** Turns the car smoothly by this much. 0 means back to the start. */
   turn(delta) {
-    const target = delta ? (this.motion?.target ?? this.angle)-delta : startAngle;
+    this.turnTo(delta ? (this.motion?.target ?? this.angle)-delta : startAngle, .33);
+  }
+
+  /** Turns the car smoothly until we look at it from this angle. */
+  turnTo(target, seconds) {
     const arc = Math.atan2(sin(target-this.angle), cos(target-this.angle)); // The shorter way round
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       this.angle = target;
       this.motion = null;
     } else {
-      this.motion = {start:performance.now(), from:this.angle, arc, target};
+      this.motion = {start:performance.now(), from:this.angle, arc, target, ms:seconds*1000};
     }
+    this.redraw();
+  }
+
+  /**
+   * The Android app calls this with, for example, {driver_door:true, tailgate:false}.
+   * true = open. Anything else, including "don't know", is drawn closed. The app says in words
+   * when a door isn't known.
+   *
+   * When a door opens, the car turns to show it. If several open at once, it shows the first one.
+   */
+  showDoors(doors) {
+    const before = this.doors;
+    this.doors = doors ?? {};
+    const opened = Object.keys(DOORS).find(name => this.doors[name] === true && before[name] !== true);
+    // "this.start" means a finger is spinning the car right now, so leave it alone.
+    if (opened && !this.start) this.turnTo(DOOR_ANGLES[opened]*RADIANS, TURN_SECONDS);
     this.redraw();
   }
 
@@ -391,11 +446,16 @@ class PassportFuelCard extends HTMLElement {
       const {viewer, motion} = this;
       if (!viewer?.ready || !this.stage.clientWidth || !this.stage.clientHeight) return;
       if (motion) {
-        const t = min(1, max(0, (now-motion.start)/330));
+        const t = min(1, max(0, (now-motion.start)/motion.ms));
         this.angle = motion.from + motion.arc*(1-(1-t)**3);
         if (t < 1) this.redraw();
         else this.motion = null;
       }
+      // Doors take a moment to swing, so keep drawing until they have arrived.
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const passed = still ? 100 : this.doorTime ? min(.1, (now-this.doorTime)/1000) : .016;
+      this.doorTime = viewer.moveDoors(this.doors, passed) ? now : null;
+      if (this.doorTime) this.redraw();
       const view = viewer.draw(this.angle);
       // Tell the page where the car now is, so the Android app can place exhaust behind it.
       // The Home Assistant dashboard ignores this message.

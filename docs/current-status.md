@@ -1,5 +1,14 @@
 # Project status
 
+## In progress: doors, tailgate and lock (2026-12-28)
+- **No real door or lock data has been received yet.** Everything below was checked with simulated data only.
+- The app now has **Doors** and **Lock** lines, and the 3D doors and tailgate swing open. The car turns to show each door as it opens. Unknown is shown as **Unavailable**, never as closed or locked. An unknown door is still drawn closed, so the words are what count.
+- Checked on an Android 17 emulator with a pretend Home Assistant: all closed, one open, all open, unavailable, and live sensors missing. All 16 app tests passed.
+- `bash simulate-doors.sh` creates six simulated sensors and sends pretend doors and lock on `passport/sim/body`. A separate listener on the real broker received every change. The live sensors are not created yet.
+- [Lock notifications](../home-assistant/lock-notifications.example.yaml) are a Home Assistant automation for the owner to paste in. **Not tested yet.**
+- `bash listen-doors.sh` is ready for the car. It asks one standard question (`0100`), then only listens through the Panlong. It tests whether door messages can be heard at the diagnostic port, or whether the car's gateway hides them. It sends nothing to Home Assistant and saves its log in `local/`.
+- Message positions come from the open-source [opendbc](https://github.com/commaai/opendbc) files for the 2019-25 Passport: doors and tailgate in message 405, and a possible lock code in 309. The lock one is only a candidate, so the program also searches for it.
+
 ## Current checkpoint: encrypted tunnel for use away from home (2026-12-28)
 - Away from home, the ESP32 can now join a phone hotspot and send through WireGuard to the owner's OPNsense router. This is the path a SIM card would use. At home it still uses the home Wi-Fi directly. It never sends the MQTT login over the hotspot without the tunnel.
 - **Verified with simulated readings:** the broker received them from the ESP32 through the phone's hotspot and the tunnel. They still arrived after the owner added firewall rules that let the ESP32 reach only the MQTT broker. That everything else is blocked has not been tested.

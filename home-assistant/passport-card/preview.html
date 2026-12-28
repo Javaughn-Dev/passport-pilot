@@ -32,6 +32,13 @@
         <input id="level" type="range" min="0" max="100" step="0.1" value="62">
         <label><input id="offline" type="checkbox"> Unavailable</label>
       </div>
+      <div class="row" id="doors">
+        <label><input type="checkbox" value="driver_door"> Driver</label>
+        <label><input type="checkbox" value="passenger_door"> Passenger</label>
+        <label><input type="checkbox" value="rear_left_door"> Rear left</label>
+        <label><input type="checkbox" value="rear_right_door"> Rear right</label>
+        <label><input type="checkbox" value="tailgate"> Tailgate</label>
+      </div>
       <div id="note">Preview only · No connection to your vehicle or Home Assistant</div>
     </details>
   </main>
@@ -49,6 +56,9 @@
         }};
       }
       slider.oninput = offline.onchange = update;
+      const doors = document.querySelector("#doors");
+      doors.onchange = () => card.showDoors(Object.fromEntries(
+        [...doors.querySelectorAll("input")].map(box => [box.value, box.checked])));
       card.addEventListener("hass-more-info", () => {
         document.querySelector("details").open = true;
         document.querySelector("#note").textContent = "In Home Assistant, tapping Fuel level opens the sensor’s details.";

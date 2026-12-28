@@ -1,9 +1,9 @@
 # Passport Pilot app: a guide for non-coders
 
-The app asks Home Assistant for the fuel level and engine status, and shows them. It only reads. It cannot control the car.
+The app asks Home Assistant for the fuel level, engine status, doors and lock, and shows them. It only reads. It cannot control the car.
 
 ```text
-Passport → laptop → Home Assistant → this app
+Passport → ESP32 → Home Assistant → this app
 ```
 
 ## Where to change things
@@ -18,6 +18,8 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 | The size of the car area | Search for `CarView(` in `FuelScreen.kt` |
 | When the gauge turns amber, or how often it checks | Near the top of `FuelScreen.kt` |
 | The names on the two source buttons | `java/com/passportpilot/app/data/HomeAssistant.kt` |
+| The door names | `java/com/passportpilot/app/data/Doors.kt` |
+| How fast the 3D doors swing, and where the car turns when one opens | Near the top of `home-assistant/passport-card/passport-card.js` |
 | The car's trembling and exhaust | Near the top of `assets/engine-effects.js` |
 | The setup page | `java/com/passportpilot/app/ui/SetupScreen.kt` |
 | The app's name on the phone | `res/values/strings.xml` |
@@ -25,7 +27,7 @@ All of these are under `app/src/main/`. Look for **SAFE TO CHANGE** in the comme
 Change these only with help:
 
 - `ConnectionStore.kt` keeps the access token encrypted.
-- `cleanAddress`, `parseFuelReading` and `parseEngineReading` in `HomeAssistant.kt` are safety rules.
+- `cleanAddress`, `parseFuelReading` and `parseEngineReading` in `HomeAssistant.kt`, and `parseOnOff` in `Doors.kt`, are safety rules.
 - `CarView.kt` and `assets/car.html` show the 3D car in a locked-down mini browser.
 - `home-assistant/passport-card/`, at the top of the project, holds the 3D car: `passport.glb` is the model and `passport-card.js` draws it. The app and the Home Assistant card share them. The settings near the top of `passport-card.js` are safe to change, such as the starting angle and brightness.
 - `AndroidManifest.xml` lists what the app is allowed to do.

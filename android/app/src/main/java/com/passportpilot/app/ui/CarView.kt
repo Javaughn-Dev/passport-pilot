@@ -1,5 +1,5 @@
 /*
- * CarView.kt: the 3D Passport you can spin with your finger. It also reacts to the engine reading.
+ * CarView.kt: the 3D Passport you can spin with your finger. It also reacts to the engine and door readings.
  *
  * The car is drawn by a small web page stored inside the app (assets/car.html). A "WebView" is a
  * mini web browser that can sit inside an app's screen. Ours is locked down: it can only
@@ -36,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
+import com.passportpilot.app.data.BodyStatus
 import com.passportpilot.app.data.EngineReading
 import kotlin.math.abs
+import org.json.JSONObject
 
 // This looks like a website, but nothing is downloaded. Android reserves this address for apps, and
 // openBuiltInFile below answers every request with a file packed inside the app.
@@ -63,8 +65,15 @@ internal fun engineWord(engine: EngineReading?) = when (engine) {
     EngineReading.NoCurrentReading, is EngineReading.Problem -> "unknown"
 }
 
+/**
+ * The doors as text the page understands, such as {"driver_door":true,"tailgate":false}.
+ * Unknown doors are left out, and the page draws those closed. The words under the car say so.
+ */
+internal fun doorText(body: BodyStatus?): String =
+    JSONObject(body?.open.orEmpty().mapKeys { it.key.id }).toString()
+
 @Composable
-fun CarView(engine: EngineReading?, modifier: Modifier = Modifier) {
+fun CarView(engine: EngineReading?, body: BodyStatus?, modifier: Modifier = Modifier) {
     // Becomes true if Android has to shut down the mini browser, for example when memory is low.
     var hasStopped by remember { mutableStateOf(false) }
 
@@ -79,19 +88,20 @@ fun CarView(engine: EngineReading?, modifier: Modifier = Modifier) {
     // AndroidView lets us place an older-style Android view, such as a WebView, on this screen.
     AndroidView(
         factory = { context -> createCarWebView(context, onStopped = { hasStopped = true }) },
-        // Runs at the start, and again whenever the engine reading changes.
+        // Runs at the start, and again whenever a reading changes.
         update = { webView ->
-            webView.tag = engineWord(engine) // A note kept on the view, for when the page loads.
-            webView.sendEngineWord()
+            // A note kept on the view, for when the page loads. The page ignores anything unchanged.
+            webView.tag = "window.showEngine?.('${engineWord(engine)}');window.showDoors?.(${doorText(body)})"
+            webView.sendReadings()
         },
         onRelease = { it.destroy() }, // Frees its memory when you leave the page.
         modifier = modifier,
     )
 }
 
-/** Passes the latest engine word to the page. The "?." skips this if the page isn't ready yet. */
-private fun WebView.sendEngineWord() {
-    evaluateJavascript("window.showEngine?.('$tag')", null)
+/** Passes the latest readings to the page. The "?." skips this if the page isn't ready yet. */
+private fun WebView.sendReadings() {
+    (tag as? String)?.let { evaluateJavascript(it, null) }
 }
 
 // JavaScript is what draws the car. It's safe here because only our own built-in page can run.
@@ -118,8 +128,8 @@ private fun createCarWebView(context: Context, onStopped: () -> Unit) = WebView(
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
             openBuiltInFile(view.context, request.url.toString())
 
-        // The page is ready now, so give it the latest engine word.
-        override fun onPageFinished(view: WebView, url: String) = view.sendEngineWord()
+        // The page is ready now, so give it the latest readings.
+        override fun onPageFinished(view: WebView, url: String) = view.sendReadings()
 
         // Without this, the whole app would close if the mini browser stopped.
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
