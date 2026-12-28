@@ -27,7 +27,7 @@ Change these only with help:
 - `ConnectionStore.kt` keeps the access token encrypted.
 - `cleanAddress`, `parseFuelReading` and `parseEngineReading` in `HomeAssistant.kt` are safety rules.
 - `CarView.kt` and `assets/car.html` show the 3D car in a locked-down mini browser.
-- `home-assistant/passport-card/passport-card.js`, at the top of the project, is the 3D car itself. The app and the Home Assistant card share it.
+- `home-assistant/passport-card/`, at the top of the project, holds the 3D car: `passport.glb` is the model and `passport-card.js` draws it. The app and the Home Assistant card share them. The settings near the top of `passport-card.js` are safe to change, such as the starting angle and brightness.
 - `AndroidManifest.xml` lists what the app is allowed to do.
 
 ## How to make a change

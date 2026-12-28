@@ -1,6 +1,13 @@
 # Project status
 
-## Current checkpoint: ESP32 car test program is ready for the car (2026-12-26)
+## Current checkpoint: new 3D Passport model (2026-12-27)
+- The owner supplied a more detailed model from their separate `3DModel-Passport` project. It replaces the old hand-coded shape in both the app and the Home Assistant card. The owner asked for the app's look to stay the same, so only the car changes.
+- `passport.glb` is the model and `passport-three.js` the three.js r188 library that draws it. The model has separate doors, hood, liftgate, windows and lights, but they stay closed and off because the car does not report them.
+- Checked on an Android 17 emulator with a pretend Home Assistant: turning by drag and buttons, reset, running with exhaust at the new tailpipes, off, unknown, and returning to the app. No crashes. The card was checked in Brave with 62% and Unavailable, and after being removed and re-added 20 times. All app tests passed.
+- Installed on the owner's phone and in Home Assistant, where all three served files match the project by SHA-256. The owner said all was good. **Not yet verified:** battery use.
+- The card now needs WebGL 2. The old slower drawing method for devices without it is gone; they show "3D view unavailable" and the fuel gauge keeps working.
+
+## ESP32 car test program is ready for the car (2026-12-26)
 - [`esp32/src/car_test.cpp`](../esp32/src/car_test.cpp) reads fuel and engine speed through the Panlong every 30 seconds and shows them over USB. It has no Wi-Fi or MQTT code, so it can't send readings anywhere. It can only ask the same six read-only questions as the Python bridge.
 - It builds. The code that decodes the car's answers matches the Python bridge on 16 sample replies, including missing, cut-off and conflicting ones. All 25 tests passed. That check is skipped where no `g++` compiler is installed, which includes `pilot`.
 - **Bluetooth rehearsal passed.** The laptop stood in for the Panlong and played back the replies recorded on 2026-12-25, plus made-up variations. The ESP32 connected eight times out of eight. It showed 28.6% and Off, then Running with two engine speeds. No fuel data, ignition off, a dropped link and a silent adapter all counted as failed readings, and it recovered afterwards. Only the six allowed questions were received.

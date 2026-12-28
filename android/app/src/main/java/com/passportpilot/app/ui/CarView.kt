@@ -6,7 +6,8 @@
  * open that one built-in page, and it can't use the network.
  *
  * To change the trembling or exhaust, edit assets/engine-effects.js.
- * To change the car itself, edit home-assistant/passport-card/passport-card.js. That changes both
+ * To change the view or lighting, edit home-assistant/passport-card/passport-card.js. The car itself
+ * is the 3D model beside it, passport.glb. Changing either one affects both
  * the app and your Home Assistant card (which needs the new file uploaded).
  */
 package com.passportpilot.app.ui
@@ -20,6 +21,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -37,8 +39,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.passportpilot.app.data.EngineReading
 import kotlin.math.abs
 
-// "android_asset" means the files packed inside the app, not a website.
-private const val CAR_PAGE = "file:///android_asset/car.html"
+// This looks like a website, but nothing is downloaded. Android reserves this address for apps, and
+// openBuiltInFile below answers every request with a file packed inside the app.
+private const val BUILT_IN = "https://appassets.androidplatform.net/"
+
+// The only files the page may open, and what kind of file each one is.
+private val CAR_FILES = mapOf(
+    "car.html" to "text/html",
+    "engine-effects.js" to "text/javascript",
+    "passport-card.js" to "text/javascript",
+    "passport-three.js" to "text/javascript",
+    "passport.glb" to "model/gltf-binary",
+)
 
 /**
  * The word sent to assets/engine-effects.js for each reading. Only a real "running" reading may
@@ -102,6 +114,10 @@ private fun createCarWebView(context: Context, onStopped: () -> Unit) = WebView(
         // Returning true means "don't go there". The page can never lead anywhere else.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
+        // Runs for everything the page asks for. Nothing ever goes out to a network.
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+            openBuiltInFile(view.context, request.url.toString())
+
         // The page is ready now, so give it the latest engine word.
         override fun onPageFinished(view: WebView, url: String) = view.sendEngineWord()
 
@@ -112,7 +128,15 @@ private fun createCarWebView(context: Context, onStopped: () -> Unit) = WebView(
         }
     }
     keepSidewaysSwipes()
-    loadUrl(CAR_PAGE)
+    loadUrl(BUILT_IN + "car.html")
+}
+
+/** Opens one of the CAR_FILES. Any other request gets "not found". */
+private fun openBuiltInFile(context: Context, url: String): WebResourceResponse {
+    val name = url.removePrefix(BUILT_IN)
+    val type = CAR_FILES[name]
+        ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, null)
+    return WebResourceResponse(type, "utf-8", context.assets.open(name))
 }
 
 /**

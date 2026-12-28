@@ -9,8 +9,6 @@
  * This file never decides what the engine is doing. ui/CarView.kt tells it, by calling
  * showEngine("running") and so on. Anything it doesn't recognize counts as unknown.
  */
-"use strict";
-
 // ---- SAFE TO CHANGE: save, run the app again and see what happens ----
 const SHAKE_PIXELS = 0.3; // How far the car trembles. 0 turns it off.
 const PUFF_STRENGTH = 0.3; // How visible the exhaust is, from 0 (invisible) to 1 (solid).
@@ -60,6 +58,8 @@ let view = null; // Where the car is on the screen. Filled in each time the car 
 let nextFrame = null; // The drawing we've asked for but not had yet.
 let lastDrawn = 0;
 
+window.showEngine = showEngine; // Lets the app reach the function below.
+
 /** Called by the app whenever there's a reading. */
 function showEngine(state) {
   engine = ["running", "off", "checking"].includes(state) ? state : "unknown";
@@ -100,12 +100,12 @@ function drawExhaust(now) {
       // age runs from 0 (just left the pipe) to 1 (gone), then starts again.
       const age = (seconds / PUFF_SECONDS + i / PUFFS_PER_PIPE + (side > 0 ? 0.06 : 0)) % 1;
 
-      // Position in meters on the car: distance back, height, and distance to the side.
-      // The first numbers are the tips of the tailpipes in passport-card.js.
+      // Position in meters on the car: distance to the side, height, and distance from the middle
+      // (minus is towards the back). The first numbers are the tips of the model's tailpipes.
       const [x, y] = view.project([
-        2.46 + 0.42 * age,
-        0.315 + 0.34 * age * age,
-        side * 0.714 + 0.07 * age * Math.sin(i * 2.4 + seconds),
+        side * 0.71 + 0.07 * age * Math.sin(i * 2.4 + seconds),
+        0.377 + 0.34 * age * age,
+        -2.41 - 0.42 * age,
       ]);
       const radius = view.pixelsPerMeter * (0.05 + 0.17 * age);
 

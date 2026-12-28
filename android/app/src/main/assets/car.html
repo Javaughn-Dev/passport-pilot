@@ -3,7 +3,7 @@
     car.html: a tiny web page, stored inside the app, that shows the rotating 3D Passport.
 
     The car itself comes from home-assistant/passport-card/passport-card.js, the same file your
-    Home Assistant dashboard uses. This page hides that card's title and fuel gauge, because the
+    Home Assistant dashboard uses, with its 3D model (passport.glb). This page hides that card's title and fuel gauge, because the
     app draws its own. engine-effects.js adds the trembling and exhaust. ui/CarView.kt places this page on the screen.
 -->
 <html lang="en">
@@ -14,11 +14,12 @@
     html, body { margin:0; height:100%; overflow:hidden; background:transparent }
     passport-fuel-card { display:block; height:100% }
   </style>
-  <script src="passport-card.js"></script>
 </head>
 <body>
   <passport-fuel-card></passport-fuel-card>
-  <script>
+  <script type="module">
+    import "./passport-card.js";
+
     // These rules hide the parts we don't need and let the car fill the space.
     const extra = document.createElement("style");
     extra.textContent = `
@@ -32,6 +33,6 @@
     `;
     document.querySelector("passport-fuel-card").shadowRoot.append(extra);
   </script>
-  <script src="engine-effects.js"></script>
+  <script type="module" src="engine-effects.js"></script>
 </body>
 </html>

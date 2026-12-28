@@ -95,17 +95,23 @@ To display the gauge:
 
 ## 3D Passport fuel card
 
-The [custom card](home-assistant/passport-card/passport-card.js) shows a rotatable, stylized 2023 Honda Passport EX-L in Platinum White Pearl. It reads the same Home Assistant sensor as the built-in gauge. The model, lighting and controls are in one JavaScript file.
+The [custom card](home-assistant/passport-card/passport-card.js) shows a rotating 3D 2023 Honda Passport EX-L in Platinum White Pearl. It reads the same Home Assistant sensor as the built-in gauge. It is made of three files that must stay together: `passport-card.js` (the card), `passport.glb` (the 3D model) and `passport-three.js` (the [three.js](https://threejs.org) drawing library, [MIT license](home-assistant/passport-card/passport-three.LICENSE.txt)).
 
 ![Local preview of the dark showroom card with a pearl-white Passport and 62% simulated fuel](docs/images/passport-fuel-card.png)
 
-**Try it on the laptop:** open [preview.html](home-assistant/passport-card/preview.html) from the project folder in Brave. Keep `passport-card.js` beside it. Drag the SUV sideways or use the arrows. Select **360°** to reset. Expand **Preview controls** to move the fuel slider or try **Unavailable**. These controls use local examples without contacting Home Assistant, MQTT or the vehicle.
+**Try it on the laptop:** run this in the project folder, then open <http://127.0.0.1:8090/preview.html> in Brave. Press Ctrl+C in the terminal when finished.
+
+```bash
+python3 -m http.server 8090 --bind 127.0.0.1 --directory home-assistant/passport-card
+```
+
+Drag the SUV sideways or use the arrows. Select **360°** to reset. Expand **Preview controls** to move the fuel slider or try **Unavailable**. These controls use local examples without contacting Home Assistant, MQTT or the vehicle.
 
 **Add it to Home Assistant** alongside the existing gauge:
 
-1. Copy only `home-assistant/passport-card/passport-card.js` into `www` in the **Home Assistant configuration directory** (usually `/config/www/passport-card.js`). If you just created `www`, restart Home Assistant once. Files there are publicly served by Home Assistant.
+1. Copy `passport-card.js`, `passport-three.js` and `passport.glb` from `home-assistant/passport-card/` into `www` in the **Home Assistant configuration directory** (usually `/config/www/`). If you just created `www`, restart Home Assistant once. Files there are publicly served by Home Assistant.
 2. In Home Assistant, open **Settings → Dashboards → ⋮ → Resources → Add resource**. If **Resources** is missing, enable **Advanced mode** in your profile.
-3. Enter `/local/passport-card.js?v=1` as the URL and choose **JavaScript module**. Save and refresh the dashboard.
+3. Enter `/local/passport-card.js?v=2` as the URL and choose **JavaScript module**. Save and refresh the dashboard. If an older version is already listed, edit it instead of adding a second one.
 4. Choose **Edit dashboard → Add card → Manual**, paste the [card YAML](home-assistant/passport-card/card.example.yaml) below and save. If the simulated entity was renamed, use its actual ID.
 
 ```yaml
@@ -117,7 +123,7 @@ entity: sensor.passport_simulated_fuel
 
 The gauge changes to amber at or below 15%. A valid zero displays **0%**. Missing, disconnected, unknown or invalid readings display **Unavailable**. Home Assistant handles expiry, so a stable fuel level can stay on screen while the bridge keeps reporting it. The card defaults to the **Simulated** label. Only after a separate vehicle sensor has been verified should a card use that entity with `simulated: false` (label: **Sensor**).
 
-If Home Assistant says **Custom element doesn't exist**, check that `/local/passport-card.js?v=1` loads on your Home Assistant server and that the resource type is **JavaScript module**. When replacing the file, increment `v=1` to `v=2` in the existing resource and refresh.
+If Home Assistant says **Custom element doesn't exist**, check that `/local/passport-card.js?v=2` loads on your Home Assistant server, that `passport-three.js` is beside it, and that the resource type is **JavaScript module**. If the card says **3D view unavailable**, check `passport.glb`; the browser also needs WebGL 2. When replacing the card file, increase the number after `v=` in the existing resource and refresh.
 
 ## Live fuel in Home Assistant
 
