@@ -4,7 +4,9 @@
 - Away from home, the ESP32 can now join a phone hotspot and send through WireGuard to the owner's OPNsense router. This is the path a SIM card would use. At home it still uses the home Wi-Fi directly. It never sends the MQTT login over the hotspot without the tunnel.
 - **Verified with simulated readings:** the broker received them from the ESP32 through the phone's hotspot and the tunnel. They still arrived after the owner added firewall rules that let the ESP32 reach only the MQTT broker. That everything else is blocked has not been tested.
 - The WireGuard library's own class crashed the board while closing the tunnel. `esp32/src/tunnel.h` replaces that part and ends connections first. When the tunnel was cut off mid-connection on purpose, the old order crashed 6 times out of 6 and the new one sent 39 readings without a crash. Another 67 normal readings through the tunnel all succeeded. Free memory stayed level. These repeat tests used home Wi-Fi with the tunnel, not mobile data.
-- **Not yet verified:** the fixed version over mobile data, real car readings through the tunnel, and a long run.
+- **Tested in the car without the laptop (2026-12-28, 01:06 to 01:23):** powered in the car, with a phone hotspot for the internet. A separate recorder on the broker received 25 fuel readings (20.4% to 21.6%) and 24 engine readings, all ON. The owner said it worked great.
+- Readings arrived every 43 seconds on average instead of 30. The longest gap was 58 seconds, so the 90-second limit was never reached. Many gaps were about 45 seconds, which fits one failed Bluetooth try and a retry, but the board's own messages weren't recorded, so this is a guess. One engine reading was also lost.
+- **Not yet verified:** a run of several hours, and recovery after the car has been off overnight.
 
 ## The ESP32 sends real readings to Home Assistant (2026-12-27, about 22:35)
 - **Verified at the car:** `passport.cpp` read the Passport through the Panlong and the broker confirmed fuel 23.5% and engine OFF. After the engine started, a separate listener on the broker received fuel 23.1% and engine ON twice, 30 seconds apart. The laptop only powered the board.
