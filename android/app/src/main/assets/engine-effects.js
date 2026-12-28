@@ -10,7 +10,7 @@
  * showEngine("running") and so on. Anything it doesn't recognize counts as unknown.
  */
 // ---- SAFE TO CHANGE: save, run the app again and see what happens ----
-const SHAKE_PIXELS = 0.3; // How far the car trembles. 0 turns it off.
+const SHAKE_PIXELS = 0.6; // How far the car trembles. 0 turns it off.
 const PUFF_STRENGTH = 0.3; // How visible the exhaust is, from 0 (invisible) to 1 (solid).
 const PUFF_SECONDS = 1.8; // How long each puff lasts. A smaller number looks faster.
 const PUFFS_PER_PIPE = 8; // How many puffs are in the air behind each tailpipe.
