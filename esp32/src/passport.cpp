@@ -52,12 +52,6 @@ bool sendReading(const CarReading &reading) {
   return send("LIVE", FUEL_TOPIC, fuel) && send("LIVE", ENGINE_TOPIC, engine);
 }
 
-/** Hangs up and switches Wi-Fi off, which leaves the radio free for Bluetooth. */
-void stopNetwork() {
-  mqtt.disconnect();
-  WiFi.disconnect(true);  // true = switch the Wi-Fi radio off too.
-}
-
 void setup() {
   Serial.begin(115200);  // Lets the board print messages to the laptop over USB.
   Serial.println("\nPassport Pilot ESP32: LIVE. Read-only. Sends real readings to Home Assistant.");

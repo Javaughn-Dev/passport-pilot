@@ -5,13 +5,15 @@
 #   bash load-esp32.sh live    real readings to Home Assistant over Wi-Fi
 #   bash load-esp32.sh watch   only show the messages, without loading anything
 # To enter different Wi-Fi details, add --wifi: bash load-esp32.sh live --wifi
+# To enter a phone hotspot, for use away from home, add --hotspot.
+#   "desk --hotspot" uses only the hotspot. "live --hotspot" uses home Wi-Fi first.
 # Ctrl+C stops the messages. The board keeps running until you unplug it.
 set -eu
 cd -- "$(dirname -- "$0")"
 program="${1:-}"
 case "$program ${2:-}" in
-    "desk " | "desk --wifi" | "car " | "live " | "live --wifi" | "watch ") ;;
-    *) echo "Usage: bash load-esp32.sh desk|car|live|watch   (or: desk --wifi, live --wifi)" >&2; exit 2 ;;
+    "desk " | "desk --wifi" | "car " | "live " | "live --wifi" | "desk --hotspot" | "live --hotspot" | "watch ") ;;
+    *) echo "Usage: bash load-esp32.sh desk|car|live|watch   (add --wifi or --hotspot to desk or live)" >&2; exit 2 ;;
 esac
 if [[ -z "${CONTAINER_ID:-}" ]]; then
     exec distrobox enter pilot -- bash ./load-esp32.sh "$@"

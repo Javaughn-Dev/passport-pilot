@@ -4,6 +4,9 @@
  * This program never contacts the car. Every 30 seconds it sends made-up
  * readings to Home Assistant over Wi-Fi, using only the "simulated" topics.
  *
+ * To test the encrypted tunnel, use: bash load-esp32.sh desk --hotspot
+ * It then ignores your home Wi-Fi and uses only the phone hotspot.
+ *
  * Pressing the board's BOOT button (marked IO0) switches the pretend engine on or off.
  *
  * An ESP32 program has two main parts:
@@ -21,7 +24,10 @@ const float SIMULATED_FUEL = 55.0;
 
 // Time between readings, in milliseconds (30000 = 30 seconds). Home Assistant shows
 // "Unavailable" after 90 seconds without one, so keep this well below 90000.
-const unsigned long SEND_EVERY = 30000;
+#ifndef SEND_EVERY_MS
+#define SEND_EVERY_MS 30000
+#endif
+const unsigned long SEND_EVERY = SEND_EVERY_MS;
 
 // ---- Change these only with help ----
 
@@ -38,6 +44,9 @@ unsigned long lastAttempt = 0; // When we last tried to send, in milliseconds si
 
 /** Sends both pretend readings. If anything fails, nothing is saved up to be sent late. */
 void sendReadings() {
+#ifdef HOTSPOT_ONLY
+  stopNetwork();  // Start fresh each time, as the real program does.
+#endif
   if (!connectWifi() || !connectMqtt()) return;
   if (!send("SIMULATED", FUEL_TOPIC, String(SIMULATED_FUEL, 1)) ||
       !send("SIMULATED", ENGINE_TOPIC, engineRunning ? "ON" : "OFF")) {

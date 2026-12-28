@@ -53,7 +53,7 @@ Always-on power with a low-voltage cutoff is only worth adding if there is somet
 
 The owner will use a T-Mobile SIM, has WireGuard on their OPNsense router, and wants the device to stay online with the car off. Later goals are remote start and the state of windows, tailgate and lights. This **replaces** the ignition-switched wiring and hosted broker ideas above. Nothing here has been bought, built or tested.
 
-- **Data path:** the device connects home through WireGuard, limited to the MQTT broker. No hosted broker is needed. To be tested first over a phone hotspot.
+- **Data path:** the device connects home through WireGuard, limited to the MQTT broker. No hosted broker is needed. Tested with simulated readings over a phone hotspot; see [current status](current-status.md). The 4G modem will need its own network code, because the tunnel currently runs only over the ESP32's Wi-Fi.
 - **Power:** always-on fused power, an automotive converter with low-voltage cutoff, and a device that sleeps between check-ins. The goal is an average below about 20 mA at 12 V (0.5 Ah a day), including the Panlong. This must be measured.
 - **Don't keep asking a parked car questions.** Diagnostic requests may keep its computers awake and drain the battery.
 - **Body status** is not available from the Panlong readings used now. Purpose-built remote start modules often report doors, tailgate and lock state. Windows and lights are unconfirmed for this car.

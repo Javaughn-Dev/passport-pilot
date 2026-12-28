@@ -5,7 +5,9 @@ them in .env next to your MQTT login, and copies all of them into esp32/src/secr
 It also adds the Panlong's Bluetooth address, which was saved when the laptop first read the car.
 Git ignores these files, so they stay on this laptop.
 
-To enter different Wi-Fi details: bash load-esp32.sh desk --wifi
+To enter different Wi-Fi details: bash load-esp32.sh live --wifi
+To enter a phone hotspot, for use away from home: bash load-esp32.sh live --hotspot
+The hotspot also needs the WG_ (WireGuard) settings in .env.
 """
 from getpass import getpass
 import json
@@ -29,18 +31,23 @@ def private_write(path, text):
     temporary.replace(path)
 
 
-def ask_wifi():
-    """Ask for the Wi-Fi details and add them to .env."""
-    print("The ESP32 needs your home Wi-Fi. It must be a 2.4 GHz network.")
-    name = input("Wi-Fi name: ").strip()
-    password = getpass("Wi-Fi password (nothing appears while you type): ")
+def ask_wifi(kind="WIFI", title="home Wi-Fi"):
+    """Ask for the details of a network and add them to .env."""
+    print(f"The ESP32 needs your {title}. It must be 2.4 GHz.")
+    saved = os.getenv(f"{kind}_NAME"), os.getenv(f"{kind}_PASSWORD")
+    if all(saved):
+        print("Press Enter without typing a name to keep the saved one.")
+    name = input("Its name: ").strip()
+    if not name and all(saved):
+        return saved
+    password = getpass("Its password (nothing appears while you type): ")
     if not name or not 8 <= len(password) <= 63:
         raise SystemExit("A Wi-Fi name and a password of 8 to 63 characters are needed. Nothing was saved.")
     env = PROJECT / ".env"
     kept = [line for line in env.read_text(encoding="utf-8").splitlines()
-            if not line.startswith(("WIFI_NAME=", "WIFI_PASSWORD="))]
+            if not line.startswith((f"{kind}_NAME=", f"{kind}_PASSWORD="))]
     # shlex.quote protects special characters, such as $ or spaces.
-    kept += [f"WIFI_NAME={shlex.quote(name)}", f"WIFI_PASSWORD={shlex.quote(password)}"]
+    kept += [f"{kind}_NAME={shlex.quote(name)}", f"{kind}_PASSWORD={shlex.quote(password)}"]
     private_write(env, "\n".join(kept) + "\n")
     return name, password
 
@@ -55,6 +62,25 @@ def panlong_address(needed):
     if needed:
         raise SystemExit("The Panlong's address wasn't found in local/obd-address.")
     return ""
+
+
+def away_settings(text):
+    """Settings for the hotspot and the encrypted tunnel. Empty if there is no hotspot."""
+    name, password = os.getenv("HOTSPOT_NAME"), os.getenv("HOTSPOT_PASSWORD")
+    if "--hotspot" in sys.argv[1:]:
+        name, password = ask_wifi("HOTSPOT", "phone hotspot")
+    if not name or not password:
+        return ""
+    keys = ["WG_PRIVATE_KEY", "WG_ADDRESS", "WG_SERVER_KEY", "WG_ENDPOINT", "WG_PORT"]
+    missing = [key for key in keys if not os.getenv(key)]
+    if missing:
+        raise SystemExit("The hotspot needs these WireGuard settings in .env: " + ", ".join(missing))
+    lines = [f"#define HOTSPOT_NAME {text(name)}", f"#define HOTSPOT_PASSWORD {text(password)}"]
+    lines += [f"#define {key} {text(os.environ[key])}" for key in keys[:-1]]
+    lines.append(f"#define WG_PORT {int(os.environ['WG_PORT'])}")
+    if sys.argv[1:] == ["desk", "--hotspot"]:
+        lines.append("#define HOTSPOT_ONLY  // This test ignores the home Wi-Fi.")
+    return "\n".join(lines) + "\n"
 
 
 def main():
@@ -79,7 +105,7 @@ def main():
 #define MQTT_USERNAME {text(os.getenv("MQTT_USERNAME", ""))}
 #define MQTT_PASSWORD {text(os.getenv("MQTT_PASSWORD", ""))}
 #define PANLONG_ADDRESS {text(address)}
-""")
+{away_settings(text)}""")
 
 
 if __name__ == "__main__":

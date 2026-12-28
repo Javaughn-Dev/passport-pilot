@@ -1,6 +1,12 @@
 # Project status
 
-## Current checkpoint: the ESP32 sends real readings to Home Assistant (2026-12-27, about 22:35)
+## Current checkpoint: encrypted tunnel for use away from home (2026-12-28)
+- Away from home, the ESP32 can now join a phone hotspot and send through WireGuard to the owner's OPNsense router. This is the path a SIM card would use. At home it still uses the home Wi-Fi directly. It never sends the MQTT login over the hotspot without the tunnel.
+- **Verified with simulated readings:** the broker received them from the ESP32 through the phone's hotspot and the tunnel. They still arrived after the owner added firewall rules that let the ESP32 reach only the MQTT broker. That everything else is blocked has not been tested.
+- The WireGuard library's own class crashed the board while closing the tunnel. `esp32/src/tunnel.h` replaces that part and ends connections first. When the tunnel was cut off mid-connection on purpose, the old order crashed 6 times out of 6 and the new one sent 39 readings without a crash. Another 67 normal readings through the tunnel all succeeded. Free memory stayed level. These repeat tests used home Wi-Fi with the tunnel, not mobile data.
+- **Not yet verified:** the fixed version over mobile data, real car readings through the tunnel, and a long run.
+
+## The ESP32 sends real readings to Home Assistant (2026-12-27, about 22:35)
 - **Verified at the car:** `passport.cpp` read the Passport through the Panlong and the broker confirmed fuel 23.5% and engine OFF. After the engine started, a separate listener on the broker received fuel 23.1% and engine ON twice, 30 seconds apart. The laptop only powered the board.
 - Reading 20 showed 3 sent and 17 failed. At least the first 5 failures were indoors, away from the car. At least one (reading 19) was a Bluetooth connection failure at the car, cause unknown.
 - The owner confirmed that the app showed the correct data and that the engine start worked.
